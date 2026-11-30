@@ -30,9 +30,11 @@ import hat.KernelContext;
 import hat.TileContext;
 import hat.buffer.Tensor2DF16;
 import hat.buffer.Tensor2DF32;
+import hat.buffer.TensorF16;
 import hat.buffer.TensorF32;
 import hat.codetypes.ConstantType;
 import hat.codetypes.PtrType;
+import hat.codetypes.TileType;
 import hat.device.NonMappableIface;
 import hat.dialect.DialectFunction;
 import hat.dialect.DialectModule;
@@ -74,12 +76,13 @@ public class KernelCallGraph implements LookupCarrier {
     private final Method method;
     private FuncOpCarrier.Impl entrypoint;
 
-    @Override public MethodHandles.Lookup lookup(){
+    @Override
+    public MethodHandles.Lookup lookup() {
         return computeCallGraph.lookup();
     }
 
     public static final boolean SHOW_KERNEL_CALL_DAG = Boolean.getBoolean("showKernelCallDag");
-    public static final  boolean SHOW_KERNEL_IFACE_DAG = Boolean.getBoolean("showKernelIfaceDag");
+    public static final boolean SHOW_KERNEL_IFACE_DAG = Boolean.getBoolean("showKernelIfaceDag");
     public static final boolean SHOW_KERNEL_IFACE_DAG_PROPOSED_TYPEDEFS = Boolean.getBoolean("showKernelIfaceDagProposedTypedefs");
     public static final boolean SHOW_UNNECESSARY_ANNOTATION_WARNING = Boolean.getBoolean("showUnnecessaryAnnotationWarning");
 
@@ -94,7 +97,6 @@ public class KernelCallGraph implements LookupCarrier {
     public final Set<Class<? extends MappableIface>> accessedMappableIfaceClasses;
     public final Set<Class<? extends IfaceValue.vec>> accessedVecClasses;
     public final Set<Class<? extends S16ImplOfF16>> accessedFP16Classes;
-  //  public final Set<String> accessedKernelContextFields;
     public final Set<String> accessedKernelContextMethods;
     private boolean usesBarrier;
     private boolean usesAtomics;
@@ -111,9 +113,9 @@ public class KernelCallGraph implements LookupCarrier {
         this.usesBarrier = OpHelper.Invoke.stream(lookup(), inlinedEntryPoint)
                 .anyMatch(invoke -> invoke instanceof OpHelper.Invoke.Static invokeStatic && invokeStatic.refIs(KernelContext.class) && invokeStatic.named("barrier"));
         // We should be able to remove these field access checks once we pivot to using direct access to KernelContext static calls.
-    //    this.accessedKernelContextFields = new HashSet<>(OpHelper.FieldAccess.stream(lookup(), inlinedEntryPoint)
-      //          .filter(fieldAccess -> fieldAccess.refType(KernelContext.class)).map(OpHelper.FieldAccess::name).toList()
-       // );
+        //    this.accessedKernelContextFields = new HashSet<>(OpHelper.FieldAccess.stream(lookup(), inlinedEntryPoint)
+        //          .filter(fieldAccess -> fieldAccess.refType(KernelContext.class)).map(OpHelper.FieldAccess::name).toList()
+        // );
         this.accessedKernelContextMethods = new HashSet<>(OpHelper.Invoke.stream(lookup(), inlinedEntryPoint)
                 .filter(invoke -> invoke instanceof OpHelper.Invoke.Static)
                 .filter(invokeStatic -> invokeStatic.refIs(KernelContext.class) && invokeStatic.nameMatchesRegex(KernelContext.threadAccessRegex)).map(OpHelper.Invoke::name).toList()
@@ -124,20 +126,20 @@ public class KernelCallGraph implements LookupCarrier {
         this.accessedClasses = this.accessedTypes.stream()
                 .filter(ClassType.class::isInstance).map(te -> (Class<?>) OpHelper.classTypeToTypeOrThrow(lookup(), (ClassType) te))
                 .collect(Collectors.toSet());
-        this.accessedIfaceClasses =  this.accessedClasses.stream()
-                .filter(IfaceValue.class::isAssignableFrom).map(c->(Class<IfaceValue>)c)
+        this.accessedIfaceClasses = this.accessedClasses.stream()
+                .filter(IfaceValue.class::isAssignableFrom).map(c -> (Class<IfaceValue>) c)
                 .collect(Collectors.toSet());
-        this.accessedMappableIfaceClasses =  this.accessedIfaceClasses.stream()
-                .filter(MappableIface.class::isAssignableFrom).map(c->(Class<MappableIface>)c)
+        this.accessedMappableIfaceClasses = this.accessedIfaceClasses.stream()
+                .filter(MappableIface.class::isAssignableFrom).map(c -> (Class<MappableIface>) c)
                 .collect(Collectors.toSet());
-        this.accessedNonMappableIfaceClasses =  this.accessedIfaceClasses.stream()
-                .filter(NonMappableIface.class::isAssignableFrom).map(c->(Class<NonMappableIface>)c)
+        this.accessedNonMappableIfaceClasses = this.accessedIfaceClasses.stream()
+                .filter(NonMappableIface.class::isAssignableFrom).map(c -> (Class<NonMappableIface>) c)
                 .collect(Collectors.toSet());
-        this.accessedVecClasses =  this.accessedClasses.stream()
-                .filter(IfaceValue.vec.class::isAssignableFrom).map(c->(Class<IfaceValue.vec>)c)
+        this.accessedVecClasses = this.accessedClasses.stream()
+                .filter(IfaceValue.vec.class::isAssignableFrom).map(c -> (Class<IfaceValue.vec>) c)
                 .collect(Collectors.toSet());
-        this.accessedFP16Classes =  this.accessedClasses.stream()
-                .filter(S16ImplOfF16.class::isAssignableFrom).map(c->(Class<S16ImplOfF16>)c)
+        this.accessedFP16Classes = this.accessedClasses.stream()
+                .filter(S16ImplOfF16.class::isAssignableFrom).map(c -> (Class<S16ImplOfF16>) c)
                 .collect(Collectors.toSet());
         this.usesAtomics = OpHelper.Invoke.stream(lookup(), inlinedEntryPoint)
                 .anyMatch(invoke ->
@@ -155,7 +157,8 @@ public class KernelCallGraph implements LookupCarrier {
         boolean arrayAccess = inlinedEntryPoint.elements().anyMatch(codeElement -> {
             if (codeElement instanceof JavaOp.ArrayAccessOp.ArrayStoreOp arrayStoreOp) {
                 return HATArrayViewPhase.isVectorOp(computeCallGraph.lookup(), arrayStoreOp);
-            } else return (codeElement instanceof JavaOp.ArrayAccessOp.ArrayLoadOp arrayLoadOp && HATArrayViewPhase.isVectorOp(computeCallGraph.lookup(), arrayLoadOp));
+            } else
+                return (codeElement instanceof JavaOp.ArrayAccessOp.ArrayLoadOp arrayLoadOp && HATArrayViewPhase.isVectorOp(computeCallGraph.lookup(), arrayLoadOp));
         });
         this.useVectors |= arrayAccess;
 
@@ -170,30 +173,44 @@ public class KernelCallGraph implements LookupCarrier {
         return OpHelper.isKlassUsed(lookup(), inlinedEntryPoint, TileContext.class) && HAT_PROCESS_TILE_DIALECT;
     }
 
+    private static CodeType handlePrimitiveType(Object kernelArgument, Class<?> parameterType) {
+        return switch (kernelArgument) {
+            case Integer val when parameterType.equals(int.class) -> new ConstantType(DType.INT, val);
+            case Long val when parameterType.equals(long.class) -> new ConstantType(DType.LONG, val);
+            case Float val when parameterType.equals(float.class) -> new ConstantType(DType.FLOAT, val);
+            case Double val when parameterType.equals(double.class) -> new ConstantType(DType.DOUBLE, val);
+            case Boolean val when parameterType.equals(boolean.class) -> new ConstantType(DType.BOOLEAN, val);
+            case Character val when parameterType.equals(char.class) -> new ConstantType(DType.CHAR, val);
+            case Short val when parameterType.equals(short.class) -> new ConstantType(DType.SHORT, val);
+            case Byte val when parameterType.equals(byte.class) -> new ConstantType(DType.BYTE, val);
+            case null, default ->
+                    throw new UnsupportedOperationException("Illegal parameter type " + parameterType.getName());
+        };
+    }
+
+    private static CodeType handleTensorType(Object kernelArgument) {
+        // We need to inspect the type and pass the input dimensions
+        CodeType ct;
+        switch (kernelArgument) {
+            case hat.buffer.Tensor t -> ct = switch (t) {
+                case TensorF16 tf16 -> new TileType(new PtrType(DType.FLOAT16, tf16.m()), List.of(tf16.m()));
+                case Tensor2DF16 tf162D -> new TileType(new PtrType(DType.FLOAT16, tf162D.m(), tf162D.n()), List.of(tf162D.m(), tf162D.n()));
+                case TensorF32 tf32 -> new TileType(new PtrType(DType.FLOAT, tf32.m()), List.of(tf32.m()));
+                case Tensor2DF32 tf322D -> new TileType(new PtrType(DType.FLOAT, tf322D.m(), tf322D.n()), List.of(tf322D.m(), tf322D.n()));
+                default -> throw new UnsupportedOperationException("Unsupported I/O parameter type: " + kernelArgument.getClass());
+            };
+            case null, default -> throw new UnsupportedOperationException("Unsupported I/O parameter type: " + kernelArgument.getClass());
+        }
+        return ct;
+    }
+
     private List<CodeType> setCodeTypesForParameters(Class<?>[] parameterTypes, Object[] kernelParameters) {
         ArrayList<CodeType> codeTypes = new ArrayList<>();
         for (int i = 0; i < parameterTypes.length; i++) {
             Class<?> parameterType = parameterTypes[i];
             Object kernelArgument = kernelParameters[i];
-            if (parameterType.isPrimitive()) {
-                if (parameterType.equals(int.class) && kernelArgument instanceof Integer val) {
-                    codeTypes.add(new ConstantType(DType.Int, val));
-                } else {
-                    throw new UnsupportedOperationException("Illegal parameter type " + parameterType.getName());
-                }
-            } else {
-                // We need to inspect the type and pass the input dimensions
-                switch (kernelArgument) {
-                    case TensorF32 tensorF32 when parameterType.equals(TensorF32.class) ->
-                            codeTypes.add(new PtrType(DType.TENSOR_F32_TYPE, tensorF32.m()));
-                    case Tensor2DF32 tensor2DF32 when parameterType.equals(Tensor2DF32.class) ->
-                            codeTypes.add(new PtrType(DType.TENSOR_2D_F32_TYPE, tensor2DF32.m(), tensor2DF32.n()));
-                    case Tensor2DF16 tensor2DF16 when parameterType.equals(Tensor2DF16.class) ->
-                            codeTypes.add(new PtrType(DType.TENSOR_2D_F16_TYPE, tensor2DF16.m(), tensor2DF16.n()));
-                    case null, default ->
-                            throw new UnsupportedOperationException("Unsupported I/O parameter type: " + parameterType);
-                }
-            }
+            CodeType codeType = parameterType.isPrimitive()? handlePrimitiveType(kernelArgument, parameterType) : handleTensorType(kernelArgument);
+            codeTypes.add(codeType);
         }
         return codeTypes;
     }
@@ -229,8 +246,7 @@ public class KernelCallGraph implements LookupCarrier {
      * Compile a kernel into the target device-code. The input stage for compilation is the method represented in a code-tree from code reflection.
      * Then the kernel is transformed and lowered to a OpenCL/CUDA kernel.
      *
-     * @param kernelParameters
-     *     Input I/O arguments. Arguments are used for code specialization (currently only for Tile code specialization).
+     * @param kernelParameters Input I/O arguments. Arguments are used for code specialization (currently only for Tile code specialization).
      */
     public void compile(Object[] kernelParameters) {
         varTable.addFunction(entrypoint.funcOp().funcName());
@@ -251,7 +267,7 @@ public class KernelCallGraph implements LookupCarrier {
         }
 
         final FuncOpCarrier.Impl finalEntrypoint = entrypoint;
-        this.iFaceDag = new IfaceDataDag<>(dag->
+        this.iFaceDag = new IfaceDataDag<>(dag ->
                 finalEntrypoint.funcOp().elements()
                         .filter(Op.class::isInstance).map(ce -> ((Op) ce).resultType())
                         .filter(ClassType.class::isInstance).map(codeType -> dag.getNode(lookup(), (ClassType) codeType))
@@ -294,17 +310,17 @@ public class KernelCallGraph implements LookupCarrier {
     }
 
     private CoreOp.FuncOp inlineEntryPoint(CoreOp.FuncOp func) {
-        CoreOp.FuncOp ssaFunc =  SSA.transform(func.transform(CodeTransformer.LOWERING_TRANSFORMER)) ;
-        var changed  = Mutable.of(true);
+        CoreOp.FuncOp ssaFunc = SSA.transform(func.transform(CodeTransformer.LOWERING_TRANSFORMER));
+        var changed = Mutable.of(true);
         while (changed.get()) { // loop until no more inline-able functions
             changed.set(false);
             ssaFunc = ssaFunc.transform((blockbuilder, op) -> {
                 if (invoke(lookup(), op) instanceof OpHelper.Invoke invoke                         // always but pattern friendly
                         && invoke.resolvedMethodOrNull() instanceof Method m
                         && Op.ofMethod(m) instanceof Optional<CoreOp.FuncOp> optionalFuncOp // always but pattern friendly
-                        && optionalFuncOp.isPresent()
-                        && optionalFuncOp.get() instanceof CoreOp.FuncOp inline                  // always we just want var in scope
+                        && optionalFuncOp.isPresent()                  // always we just want var in scope
                 ) {
+                    CoreOp.FuncOp inline = optionalFuncOp.get();
                     var ssaInline = SSA.transform(inline.transform(CodeTransformer.LOWERING_TRANSFORMER));
                     var exitBlockBuilder = Inliner.inline(
                             blockbuilder, ssaInline,
@@ -342,7 +358,9 @@ public class KernelCallGraph implements LookupCarrier {
         return this.useVectors;
     }
 
-    public boolean useTensors() { return this.useTensors; }
+    public boolean useTensors() {
+        return this.useTensors;
+    }
 
     public VarTable getVarTable() {
         return varTable;

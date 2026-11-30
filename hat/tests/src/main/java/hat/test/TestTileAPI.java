@@ -27,11 +27,13 @@ package hat.test;
 import hat.Accelerator;
 import hat.Accelerator.Compute;
 import hat.ComputeContext;
+import hat.DType;
 import hat.NDRange;
-import hat.TileContext;
 import hat.backend.Backend;
+import hat.buffer.Tensor;
 import hat.buffer.Tensor2DF16;
 import hat.buffer.Tensor2DF32;
+import hat.buffer.TensorF16;
 import hat.buffer.TensorF32;
 
 import hat.test.annotation.HatTest;
@@ -40,7 +42,31 @@ import hat.types.Tile;
 import jdk.incubator.code.Reflect;
 
 import java.lang.invoke.MethodHandles;
+import java.util.List;
 import java.util.Random;
+
+import static hat.TileContext.BIDX;
+import static hat.TileContext.BIDY;
+import static hat.TileContext.dimMap;
+import static hat.TileContext.gather;
+import static hat.TileContext.index;
+import static hat.TileContext.load;
+import static hat.TileContext.scatter;
+import static hat.TileContext.shape;
+import static hat.TileContext.store;
+import static hat.types.Tile.add;
+import static hat.types.Tile.arange;
+import static hat.types.Tile.ceildiv;
+import static hat.types.Tile.full;
+import static hat.types.Tile.min;
+import static hat.types.Tile.mma;
+import static hat.types.Tile.numTiles;
+import static hat.types.Tile.ones;
+import static hat.types.Tile.permute;
+import static hat.types.Tile.reshape;
+import static hat.types.Tile.sum;
+import static hat.types.Tile.transpose;
+import static hat.types.Tile.zeros;
 
 /**
  * How to run?
@@ -54,13 +80,20 @@ import java.util.Random;
  */
 public class TestTileAPI {
 
+    private void initRandom(TensorF32 input) {
+        Random r = new Random(71);
+        for (int i = 0; i < input.m(); i++) {
+            input.array(i, r.nextFloat());
+        }
+    }
+
     @Reflect
     public static void vectorAddTile(TensorF32 inputA, TensorF32 inputB, TensorF32 output, final int tileSize) {
-        final var pid = TileContext.BIDX();
-        var tileA = TileContext.load(inputA, pid, tileSize);
-        var tileB = TileContext.load(inputB, pid, tileSize);
-        var result = Tile.add(tileA, tileB);
-        TileContext.store(output, pid, result);
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize);
+        var tileB = load(inputB, pid, tileSize);
+        var result = add(tileA, tileB);
+        store(output, pid, result);
     }
 
     @Reflect
@@ -131,30 +164,30 @@ public class TestTileAPI {
     public static void matmul(Tensor2DF32 inputA, Tensor2DF32 inputB, Tensor2DF32 output, final int tm, final int tn, final int tk, final int M, final int N) {
 
         // Calculate bidx and bidy using swizzle
-        final int bid = TileContext.BIDX();
-        final int num_bid_m = Tile.ceildiv(M, tm);
-        final int num_bid_n = Tile.ceildiv(N, tn);
+        final int bid = BIDX();
+        final int num_bid_m = ceildiv(M, tm);
+        final int num_bid_n = ceildiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
         final int first_bid_m = group_id * GROUP_SIZE_M;
-        final int group_size_m = Tile.min(num_bid_m - first_bid_m, GROUP_SIZE_M);
+        final int group_size_m = min(num_bid_m - first_bid_m, GROUP_SIZE_M);
 
         final int bidx = first_bid_m + (bid % group_size_m);
         final int bidy = (bid % num_bid_in_group) / group_size_m;
 
         // Calculate the total number of tiles
-        final int numberOfTiles = Tile.numTiles(inputA, 1, TileContext.shape(tm, tk));
+        final int numberOfTiles = numTiles(inputA, 1, shape(tm, tk));
 
         // declare the accumulator using the shapes describes as arguments
-        var accumulator = Tile.zeros(tm, tn);
+        var accumulator = zeros(shape(tm, tn));
 
         for (int k = 0; k < numberOfTiles; k++) {
-            var tileA = TileContext.load(inputA, TileContext.index(bidx, k), TileContext.shape(tm, tk));
-            var tileB = TileContext.load(inputB, TileContext.index(k, bidy), TileContext.shape(tk, tn));
-            accumulator = Tile.mma(tileA, tileB, accumulator);
+            var tileA = load(inputA, index(bidx, k), shape(tm, tk));
+            var tileB = load(inputB, index(k, bidy), shape(tk, tn));
+            accumulator = mma(tileA, tileB, accumulator);
         }
-        TileContext.store(output, TileContext.index(bidx, bidy), accumulator);
+        store(output, index(bidx, bidy), accumulator);
     }
 
     @Reflect
@@ -228,23 +261,23 @@ public class TestTileAPI {
     public static void tileReduction(TensorF32 input, TensorF32 output, final int tileSize) {
 
         // Obtain the number of tiles
-        final int numTiles = Tile.numTiles(input, 0, tileSize);
+        final int numTiles = numTiles(input, 0, tileSize);
 
         // Initialize a tile
-        var acc = Tile.full(TileContext.shape(1), 0.0f);
+        var acc = full(shape(1), 0.0f);
 
         // Perform the sum for all blocks of tiles
         for (int i = 0; i < numTiles; i++) {
             // load tile
-            var tileA = TileContext.load(input, i, tileSize);
+            var tileA = load(input, i, tileSize);
             // Perform a sum over the tile
-            var res = Tile.sum(tileA, 0);
+            var res = sum(tileA, 0);
             // Store the result into the accumulator
-            acc = Tile.add(acc, res);
+            acc = add(acc, res);
         }
 
         // Store the final accumulator into global memory
-        TileContext.store(output, 0, acc);
+        store(output, 0, acc);
     }
 
     @Reflect
@@ -285,18 +318,18 @@ public class TestTileAPI {
         // In this example we get a 2D block.
         // The block id 0 maps to a row from the input matrix.
         // the block id 1 maps to a column from the input matrix.
-        final int bidx = TileContext.BIDX();
-        final int bidy = TileContext.BIDY();
+        final int bidx = BIDX();
+        final int bidy = BIDY();
 
         // Load the tile with shape tm x tn into memory
-        var inputTile = TileContext.load(inputMatrix, TileContext.index(bidx, bidy), TileContext.shape(tm, tn));
+        var inputTile = load(inputMatrix, index(bidx, bidy), shape(tm, tn));
 
         // compute the transpose function.
-        var transposedTile = Tile.transpose(inputTile);
+        var transposedTile = transpose(inputTile);
 
         // store the resulting transposedTile into global memory.
         // Note that the index used are swapped.
-        TileContext.store(transposedMatrix, TileContext.index(bidy, bidx), transposedTile);
+        store(transposedMatrix, index(bidy, bidx), transposedTile);
     }
 
     @Reflect
@@ -339,29 +372,29 @@ public class TestTileAPI {
     public static void matmulF16(Tensor2DF16 inputA, Tensor2DF16 inputB, Tensor2DF32 output, final int tm, final int tn, final int tk, final int M, final int N) {
 
         // Calculate bidx and bidy using swizzling
-        final int bid = TileContext.BIDX();
-        final int num_bid_m = Tile.ceildiv(M, tm);
-        final int num_bid_n = Tile.ceildiv(N, tn);
+        final int bid = BIDX();
+        final int num_bid_m = ceildiv(M, tm);
+        final int num_bid_n = ceildiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
         final int first_bid_m = group_id * GROUP_SIZE_M;
-        final int group_size_m = Tile.min(num_bid_m - first_bid_m, GROUP_SIZE_M);
+        final int group_size_m = min(num_bid_m - first_bid_m, GROUP_SIZE_M);
         final int bidx = first_bid_m + (bid % group_size_m);
         final int bidy = (bid % num_bid_in_group) / group_size_m;
 
         // Calculate the total number of tiles
-        final int numberOfTiles = Tile.numTiles(inputA, 1, TileContext.shape(tm, tk));
+        final int numberOfTiles = numTiles(inputA, 1, shape(tm, tk));
 
         // declare the accumulator using the shapes describes as arguments
-        var accumulator = Tile.zeros(tm, tn);
+        var accumulator = zeros(shape(tm, tn));
         for (int k = 0; k < numberOfTiles; k++) {
-            var tileA = TileContext.load(inputA, TileContext.index(bidx, k), TileContext.shape(tm, tk));
-            var tileB = TileContext.load(inputB, TileContext.index(k, bidy), TileContext.shape(tk, tn));
-            accumulator = Tile.mma(tileA, tileB, accumulator);
+            var tileA = load(inputA, index(bidx, k), shape(tm, tk));
+            var tileB = load(inputB, index(k, bidy), shape(tk, tn));
+            accumulator = mma(tileA, tileB, accumulator);
         }
 
-        TileContext.store(output, TileContext.index(bidx, bidy), accumulator);
+        store(output, index(bidx, bidy), accumulator);
     }
 
     @Reflect
@@ -422,16 +455,16 @@ public class TestTileAPI {
 
     @Reflect
     public static void matmulSimple(Tensor2DF32 inputA, Tensor2DF32 inputB, Tensor2DF32 output, final int tm, final int tn, final int tk) {
-        final int bidx = TileContext.BIDX();
-        final int bidy = TileContext.BIDY();
-        var accumulator = Tile.zeros(tm, tn);
-        final int numberOfTiles = Tile.numTiles(inputA, 1, TileContext.shape(tm, tk));
+        final int bidx = BIDX();
+        final int bidy = BIDY();
+        var accumulator = zeros(shape(tm, tn));
+        final int numberOfTiles = numTiles(inputA, 1, shape(tm, tk));
         for (int k = 0; k < numberOfTiles; k++) {
-            var tileA = TileContext.load(inputA, TileContext.index(bidx, k), TileContext.shape(tm, tk));
-            var tileB = TileContext.load(inputB, TileContext.index(k, bidy), TileContext.shape(tk, tn));
-            accumulator = Tile.mma(tileA, tileB, accumulator);
+            var tileA = load(inputA, index(bidx, k), shape(tm, tk));
+            var tileB = load(inputB, index(k, bidy), shape(tk, tn));
+            accumulator = mma(tileA, tileB, accumulator);
         }
-        TileContext.store(output, TileContext.index(bidx, bidy), accumulator);
+        store(output, index(bidx, bidy), accumulator);
     }
 
     @Reflect
@@ -469,21 +502,24 @@ public class TestTileAPI {
     }
 
     @Reflect
-    public static void matmulSimpleF16(Tensor2DF16 inputA, Tensor2DF16 inputB, Tensor2DF32 output, final int tm, final int tn, final int tk) {
-        final int bidx = TileContext.BIDX();
-        final int bidy = TileContext.BIDY();
-        var accumulator = Tile.zeros(tm, tn);
-        final int numberOfTiles = Tile.numTiles(inputA, 1, TileContext.shape(tm, tk));
+    public static void matmulSimpleF16(Tensor inputA, Tensor inputB, Tensor output, final int tm, final int tn, final int tk) {
+        final int bidx = BIDX();
+        final int bidy = BIDY();
+        var accumulator = zeros(shape(tm, tn));
+        final int numberOfTiles = numTiles(inputA, 1, shape(tm, tk));
         for (int k = 0; k < numberOfTiles; k++) {
-            var tileA = TileContext.load(inputA, TileContext.index(bidx, k), TileContext.shape(tm, tk));
-            var tileB = TileContext.load(inputB, TileContext.index(k, bidy), TileContext.shape(tk, tn));
-            accumulator = Tile.mma(tileA, tileB, accumulator);
+            var tileA = load(inputA, index(bidx, k), shape(tm, tk));
+            var tileB = load(inputB, index(k, bidy), shape(tk, tn));
+            accumulator = mma(tileA, tileB, accumulator);
         }
-        TileContext.store(output, TileContext.index(bidx, bidy), accumulator);
+        store(output, index(bidx, bidy), accumulator);
     }
 
     @Reflect
-    public static void matmulSimpleF16(ComputeContext computeContext, Tensor2DF16 inputA, Tensor2DF16 inputB, Tensor2DF32 output, final int tm, final int tn, final int tk, final int M, final int N) {
+    public static void matmulSimpleF16(ComputeContext computeContext,
+                                       Tensor inputA, Tensor inputB, Tensor output,
+                                       final int tm, final int tn, final int tk,
+                                       final int M, final int N) {
         computeContext.dispatchTile(NDRange.of2D(M, N, tm, tn),
                 () -> matmulSimpleF16(inputA, inputB, output, tm, tn, tk));
     }
@@ -533,26 +569,26 @@ public class TestTileAPI {
     @Reflect
     public static void matmulSimpleF16IRangeSwizzling(Tensor2DF16 inputA, Tensor2DF16 inputB, Tensor2DF32 output, final int M, final int N, final int tm, final int tn, final int tk) {
         // Calculate bidx and bidy using swizzle
-        final int bid = TileContext.BIDX();
-        final int num_bid_m = Tile.ceildiv(M, tm);
-        final int num_bid_n = Tile.ceildiv(N, tn);
+        final int bid = BIDX();
+        final int num_bid_m = ceildiv(M, tm);
+        final int num_bid_n = ceildiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
         final int first_bid_m = group_id * GROUP_SIZE_M;
-        final int group_size_m = Tile.min(num_bid_m - first_bid_m, GROUP_SIZE_M);
+        final int group_size_m = min(num_bid_m - first_bid_m, GROUP_SIZE_M);
 
         final int bidx = first_bid_m + (bid % group_size_m);
         final int bidy = (bid % num_bid_in_group) / group_size_m;
 
-        var accumulator = Tile.zeros(tm, tn);
-        final int numberOfTiles = Tile.numTiles(inputA, 1, TileContext.shape(tm, tk));
+        var accumulator = zeros(shape(tm, tn));
+        final int numberOfTiles = numTiles(inputA, 1, shape(tm, tk));
         for (int k = 0; k < numberOfTiles; k++) {
-            var tileA = TileContext.load(inputA, TileContext.index(bidx, k), TileContext.shape(tm, tk));
-            var tileB = TileContext.load(inputB, TileContext.index(k, bidy), TileContext.shape(tk, tn));
-            accumulator = Tile.mma(tileA, tileB, accumulator);
+            var tileA = load(inputA, index(bidx, k), shape(tm, tk));
+            var tileB = load(inputB, index(k, bidy), shape(tk, tn));
+            accumulator = mma(tileA, tileB, accumulator);
         }
-        TileContext.store(output, TileContext.index(bidx, bidy), accumulator);
+        store(output, index(bidx, bidy), accumulator);
     }
 
     @Reflect
@@ -597,16 +633,16 @@ public class TestTileAPI {
     public static void partialReduction(TensorF32 input, TensorF32 output, final int tileSize) {
 
         // Obtain the block-thread ID
-        final int pid = TileContext.BIDX();
+        final int pid = BIDX();
 
         // Perform the sum for all blocks of tiles
-        var tileA = TileContext.load(input, pid, tileSize);
+        var tileA = load(input, pid, tileSize);
 
         // Perform a sum over the tile
-        var partial = Tile.sum(tileA, 0);
+        var partial = sum(tileA, 0);
 
         // Store the partial result into global memory
-        TileContext.store(output, pid, partial);
+        store(output, pid, partial);
     }
 
     @Reflect
@@ -652,11 +688,11 @@ public class TestTileAPI {
 
     @Reflect
     public static void vectorAddTileWithConstant(TensorF32 inputA, TensorF32 inputB, TensorF32 output, final int tileSize) {
-        final var pid = TileContext.BIDX();
-        var tileA = TileContext.load(inputA, pid, tileSize * 4);
-        var tileB = TileContext.load(inputB, pid, tileSize * 4);
-        var result = Tile.add(tileA, tileB);
-        TileContext.store(output, pid, result);
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize * 4);
+        var tileB = load(inputB, pid, tileSize * 4);
+        var result = add(tileA, tileB);
+        store(output, pid, result);
     }
 
     @Reflect
@@ -672,15 +708,9 @@ public class TestTileAPI {
         final int tileSize = 32 / 4;
         TensorF32 inputA = TensorF32.create(accelerator, size);
         TensorF32 inputB = TensorF32.create(accelerator, size);
-
-        // Fill data
-        Random r = new Random(71);
-        for (int i = 0; i < size; i++) {
-            inputA.array(i, r.nextFloat());
-            inputB.array(i, r.nextFloat());
-        }
-
         TensorF32 result = TensorF32.create(accelerator, size);
+        initRandom(inputA);
+        initRandom(inputB);
 
         // Invoking the kernel multiple times to check the code cache
         accelerator.compute((@Reflect Compute) computeContext ->
@@ -690,4 +720,482 @@ public class TestTileAPI {
             HATAsserts.assertEquals((inputA.array(i) + inputB.array(i)), result.array(i), 0.01f);
         }
     }
+
+    @Reflect
+    public static void reshapeAndPermute01(TensorF32 inputMatrix, TensorF32 output, final int tileSize) {
+        final int pid = BIDX();
+
+        // 1D shape if size: tileSize
+        var tile = load(inputMatrix, pid, tileSize);
+
+        // Reshape a 1D tile to a 2D tile with shape 2x4
+        Tile reshape = reshape(tile, shape(4, 2));
+        // To follow this example, let's consider the following input tile:
+        // tile = [0, 1, 2, 3, 4, 5, 6, 7]
+        // Then, after reshape with shape: [2, 4], we obtain the following tile:
+        // 0, 1,
+        // 2, 3,
+        // 4, 5,
+        // 6, 7,
+
+        // Permute rows <-> columns
+        Tile permute = permute(reshape, dimMap(1, 0));
+        // In this case, the tile with shape [4, 2] is permuted to [1, 0]
+        // After permute with 1, 0
+        // 0, 2, 4, 6,
+        // 1, 3, 5, 7
+
+        // Flatten again to pass the result to a 1D Tensor
+        Tile flattened = reshape(permute, shape(8));
+        // from tile[1, 0 ] => tile[8]
+        // After it gets flatten
+        // [ 0, 2, 4, 6, 1, 3, 5, 7 ]
+
+        // Store the final flattened tile into the output tensor buffer
+        store(output, pid, flattened);
+    }
+
+    @Reflect
+    public static void reshapeAndPermute01(ComputeContext computeContext, TensorF32 inputMatrix, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputMatrix.m(), tileSize), () -> reshapeAndPermute01(inputMatrix, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_12() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        // We keep tileSize to 8 for simplification for the output checks
+        final int tileSize = 8;
+        TensorF32 input = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        initRandom(input);
+
+        // Invoking the kernel multiple times to check the code cache
+        accelerator.compute((@Reflect Compute) computeContext -> reshapeAndPermute01(computeContext, input, output, tileSize));
+
+        // output must be identical to the input
+        List<Integer> indicesAfterTransform = List.of(0, 2, 4, 6, 1, 3, 5, 7);
+        for (int i = 0; i < size; i += tileSize) {
+            for (int j = 0; j < tileSize; j++) {
+                HATAsserts.assertEquals(input.array(i + indicesAfterTransform.get(j)), output.array(i + j), 0.01f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void reshapeAndPermute02(TensorF32 inputMatrix, TensorF32 output, final int tileSize) {
+        final int pid = BIDX();
+
+        // 1D shape if size: tileSize
+        var tile = load(inputMatrix, pid, tileSize);
+
+        Tile reshape = reshape(tile, shape(1, 2, 4));
+        // tensor reshapes from tile[tileSize] -> tile[1, 2, 4]
+        // The HAT runtime checks for compatibility of the new shape.
+
+        // To follow this example, let's consider the following input tile:
+        // tile = [0, 1, 2, 3, 4, 5, 6, 7]
+        // Then, after reshape with shape: [1, 2, 4], we obtain the following tile:
+        // 0, 1, 2, 3,
+        // 4, 5, 6, 7,
+
+        Tile permute = permute(reshape, dimMap(2, 0, 1));
+        // The permute operation permutes the axes of the input tile.
+        // In this case, the tile with shape [1, 2, 4] is permuted to [4, 1, 2]
+        // After permute with 4, 1, 2
+        // 0, 4,
+        // 1, 5,
+        // 2, 6,
+        // 3, 7
+
+        Tile flattened = reshape(permute, shape(tileSize));
+        // Reshape again to flat the tile from 3D to 1D
+        // from tile[4, 1, 2] => tile[8]
+        // After it gets flatten
+        // [ 0, 4, 1, 5, 2, 6, 3, 7 ]
+        // Thus, these are the indexes to check for the output
+
+        // Store the final flattened tile into the output tensor buffer
+        store(output, pid, flattened);
+    }
+
+    @Reflect
+    public static void reshapeAndPermute02(ComputeContext computeContext, TensorF32 inputMatrix, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputMatrix.m(), tileSize), () -> reshapeAndPermute02(inputMatrix, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_13() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        // We keep tileSize to 8 for simplification for the output checks
+        final int tileSize = 8;
+        TensorF32 input = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        initRandom(input);
+
+        // Invoking the kernel multiple times to check the code cache
+        accelerator.compute((@Reflect Compute) computeContext -> reshapeAndPermute02(computeContext, input, output, tileSize));
+
+        // output must be identical to the input
+        List<Integer> indicesAfterTransform = List.of(0, 4, 1, 5, 2, 6, 3, 7);
+        for (int i = 0; i < size; i += tileSize) {
+            for (int j = 0; j < tileSize; j++) {
+                HATAsserts.assertEquals(input.array(i + indicesAfterTransform.get(j)), output.array(i + j), 0.01f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void arangeTile(TensorF32 output, final int tileSize) {
+        // arange returns a tile [0, 1, 2, ..., (tileSize - 1) ]
+        var result = arange(tileSize);
+        store(output, BIDX(), result);
+    }
+
+    @Reflect
+    public static void arangeTile(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> arangeTile(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_14() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 32;
+        TensorF32 result = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> arangeTile(computeContext, result, tileSize));
+
+        for (int i = 0; i < size; i += tileSize) {
+            for (int j = 0; j < tileSize; j++) {
+                HATAsserts.assertEquals(j, result.array(j + i), 0.001f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void arangeTile02(TensorF32 output, final int tileSize) {
+        // arange returns a tile [0, 1, 2, ..., (tileSize - 1) ]
+        var result = arange(tileSize, DType.FLOAT);
+        store(output, BIDX(), result);
+    }
+
+    @Reflect
+    public static void arangeTile02(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> arangeTile02(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_15() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 32;
+
+        TensorF32 result = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> arangeTile02(computeContext, result, tileSize));
+
+        for (int i = 0; i < size; i += tileSize) {
+            for (int j = 0; j < tileSize; j++) {
+                HATAsserts.assertEquals(j, result.array(j + i), 0.001f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void arangeTile03(TensorF32 output, final int tileSize) {
+        // arange returns a tile [2, 3, 4, ..., ((2 + 1 * (tileSize - 1))) ]
+        var result = arange(tileSize, DType.FLOAT, 2);
+        store(output, BIDX(), result);
+    }
+
+    @Reflect
+    public static void arangeTile03(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> arangeTile03(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_16() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 32;
+
+        TensorF32 result = TensorF32.create(accelerator, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> arangeTile03(computeContext, result, tileSize));
+
+        for (int i = 0; i < size; i += tileSize) {
+            for (int j = 0; j < tileSize; j++) {
+                HATAsserts.assertEquals(2 + j, result.array(j + i), 0.001f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void arangeTile04(TensorF32 output, final int tileSize) {
+        // arange returns a tile [2, 4, 6, 8, ..., (2 + 2 * (tileSize - 1)) ]
+        var result = arange(tileSize, DType.FLOAT, 2, 2);
+        store(output, BIDX(), result);
+    }
+
+    @Reflect
+    public static void arangeTile04(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> arangeTile04(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_17() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 32;
+
+        TensorF32 result = TensorF32.create(accelerator, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> arangeTile04(computeContext, result, tileSize));
+
+        for (int i = 0; i < size; i += tileSize) {
+            for (int j = 0; j < tileSize; j++) {
+                HATAsserts.assertEquals(2 + 2 * j, result.array(j + i), 0.001f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void arangeTile05(TensorF32 output, final int tileSize) {
+        // arange returns a tile [2, 4, 6, 8, ..., (2 + 2 * (tileSize - 1)) ]
+        var result = arange(tileSize, DType.FLOAT, 7, -1);
+        store(output, BIDX(), result);
+    }
+
+    @Reflect
+    public static void arangeTile05(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> arangeTile05(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_18() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 8;
+
+        TensorF32 result = TensorF32.create(accelerator, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> arangeTile05(computeContext, result, tileSize));
+
+        for (int i = 0; i < size; i += tileSize) {
+            for (int j = 0; j < tileSize; j++) {
+                HATAsserts.assertEquals(7 + -1 * j, result.array(j + i), 0.001f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void initTileOne(TensorF32 output, final int tileSize) {
+        var result = ones(shape(tileSize));
+        store(output, BIDX(), result);
+    }
+
+    @Reflect
+    public static void initTileOne(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> initTileOne(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_19() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024 * 16;
+        final int tileSize = 64;
+
+        TensorF32 result = TensorF32.create(accelerator, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> initTileOne(computeContext, result, tileSize));
+
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals(1.0f, result.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void initTileOne2D(Tensor output, final int tileSize) {
+        var result = ones(shape(tileSize, tileSize));
+        store(output, index(BIDX(), BIDY()), result);
+    }
+
+    @Reflect
+    public static void initTileOne2D(ComputeContext computeContext, Tensor2DF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of2D(
+                output.m(), output.n(),
+                tileSize, tileSize),
+                () -> initTileOne2D(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_20() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 64;
+
+        Tensor2DF32 result = Tensor2DF32.create(accelerator, size, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> initTileOne2D(computeContext, result, tileSize));
+
+        for (int i = 0; i < size * size; i++) {
+            HATAsserts.assertEquals(1.0f, result.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void initTileOneF16(Tensor output, final int tileSize) {
+        var result = ones(shape(tileSize), DType.FLOAT16);
+        store(output, BIDX(), result);
+    }
+
+    @Reflect
+    public static void initTileOneF16(ComputeContext computeContext, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> initTileOneF16(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_21() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024 * 16;
+        final int tileSize = 64;
+
+        TensorF16 result = TensorF16.create(accelerator, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> initTileOneF16(computeContext, result, tileSize));
+
+        for (int i = 0; i < size; i++) {
+            short value = result.array(i);
+            HATAsserts.assertEquals(1.0f, Float.float16ToFloat(value), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void initTileOne2DF16(Tensor output, final int tileSize) {
+        var result = ones(shape(tileSize, tileSize), DType.FLOAT16);
+        store(output, index(BIDX(), BIDY()), result);
+    }
+
+    @Reflect
+    public static void initTileOne2DF16(ComputeContext computeContext, Tensor2DF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of2D(
+                        output.m(), output.n(),
+                        tileSize, tileSize),
+                () -> initTileOne2DF16(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_22() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 64;
+        Tensor2DF16 result = Tensor2DF16.create(accelerator, size, size);
+        accelerator.compute((@Reflect Compute) computeContext -> initTileOne2DF16(computeContext, result, tileSize));
+        for (int i = 0; i < size * size; i++) {
+            short value = result.array(i);
+            HATAsserts.assertEquals(1.0f, Float.float16ToFloat(value), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void scalarSamples(Tensor a, final int tileSize) {
+        final int bidx = BIDX();
+        var arange = arange(tileSize);
+        var indices = add((bidx * tileSize), arange);
+        store(a, BIDX(), indices);
+    }
+
+    @Reflect
+    public static void scalarSample(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> scalarSamples(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_23() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 8;
+        TensorF32 result = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> scalarSample(computeContext, result, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals((float) i, result.array(i) , 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void scalarSamples02(Tensor a, final int tileSize) {
+        final int bidx = BIDX();
+        var arange = arange(tileSize);
+        var indices = add(arange, bidx * tileSize);
+        store(a, BIDX(), indices);
+    }
+
+    @Reflect
+    public static void scalarSamples02(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> scalarSamples02(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_24() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 8;
+        TensorF32 result = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> scalarSamples02(computeContext, result, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals((float) i, result.array(i) , 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void sampleGatherScatter(Tensor a, Tensor b, Tensor c, final int tileSize) {
+        final int bidx = BIDX();
+
+        // Compute the indices to load/store in the gather/scatter operations
+        final var arange = arange(tileSize);
+        final var indices = add(arange, bidx * tileSize);
+
+        // Load a tile using a gather operation
+        // It loads the data using the indices represented by
+        // the tile `indices`.
+        final var aTile = gather(a, indices);
+        final var bTile = gather(b, indices);
+
+        // Store the tile using a scatter operation.
+        // The tile will be store in the indices specified
+        // in the tile 'indices`
+        scatter(c, indices, add(aTile, bTile));
+    }
+
+    @Reflect
+    public static void sampleGatherScatter(ComputeContext computeContext, TensorF32 a, TensorF32 b, TensorF32 c, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(a.m(), tileSize),
+                () -> sampleGatherScatter(a, b, c, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_25() {
+        // Check 1D gather/scatter operations.
+
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 8;
+        TensorF32 tensorA = TensorF32.create(accelerator, size);
+        TensorF32 tensorB = TensorF32.create(accelerator, size);
+        TensorF32 result = TensorF32.create(accelerator, size);
+
+        for (int i = 0; i < tensorA.m(); i++) {
+            tensorA.array(i, (float)i);
+            tensorB.array(i, (float)(i + 1));
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> sampleGatherScatter(computeContext, tensorA, tensorB, result, tileSize));
+        for (int i = 0; i < size; i++) {
+            float valA = tensorA.array(i);
+            float valB = tensorB.array(i);
+            HATAsserts.assertEquals(valA + valB, result.array(i) , 0.001f);
+        }
+    }
+
+
 }

@@ -32,10 +32,10 @@ import jdk.incubator.code.extern.DialectFactory;
 import jdk.incubator.code.extern.ExternalizedOp;
 import jdk.incubator.code.extern.OpFactory;
 import jdk.incubator.code.internal.BranchTarget;
+import jdk.incubator.code.internal.ConstantValueAnalysis;
 import jdk.incubator.code.internal.OpDeclaration;
 
 import java.lang.constant.ClassDesc;
-import java.lang.invoke.MethodHandles;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
@@ -102,71 +102,33 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         /**
          * Evaluates an operation result whose operation models a constant expression.
-         * <p>
-         * This method deviates from the language specification of a constant expression in the following cases.
-         * <ul>
-         * <li>A name that refers to a final class variable of primitive type or type String, is evaluated as if a constant variable.
-         * Such referral is modeled as field load operation to a static final field. At runtime, it is not possible to
-         * determine if that class variable, the static final field, is initialized with a constant expression.
-         * <li>A name that refers to constant variable that is an instance variable is evaluated as if it is a
-         * non-constant variable, and therefore any expression referring to such a variable is not considered a constant
-         * expression.
-         * Such referral is modeled as field load operation to a non-static final field. At runtime, it is not possible
-         * to access the value of the field, since the instance of the class that has the field that is the instance
-         * variable is unknown. And, same as the first case, at runtime it is not possible to determine if the variable
-         * is initialized with a constant expression, whose value is independent of the class instance.
-         * <li>An effectively final local variable is evaluated as if a constant variable.
-         * Such a variable is modelled as a variable operation, which does not model if the variable is a final
-         * variable.
-         *</ul>
          *
          * @apiNote {@linkplain jdk.incubator.code##java-code-models-heading Java code models} will model access to a constant
          *          variable as a constant operation whose constant value is the same as the constant variable's value.
          *
-         * @param l the {@link MethodHandles.Lookup} to provide name resolution and access control context
          * @param v the value to evaluate
          * @return an {@code Optional} containing the evaluated result, otherwise an empty {@code Optional} if the value
          * is not an instance of {@link Op.Result} or the operation does not model a constant expression
-         * @throws IllegalArgumentException if a failure to resolve
          * @jls 15.29 Constant Expressions
          */
-        static Optional<Object> evaluate(MethodHandles.Lookup l, Value v) {
-            return new ConstantExpressionEvaluator(l).evaluate(v);
+        static Optional<Object> evaluate(Value v) {
+            return new ConstantValueAnalysis().evaluate(v);
         }
 
         /**
          * Evaluates an operation that models a constant expression.
-         * <p>
-         * This method deviates from the language specification of a constant expression in the following cases.
-         * <ul>
-         * <li>A name that refers to a final class variable of primitive type or type String, is evaluated as if a constant variable.
-         * Such referral is modeled as field load operation to a static final field. At runtime, it is not possible to
-         * determine if that class variable, the static final field, is initialized with a constant expression.
-         * <li>A name that refers to constant variable that is an instance variable is evaluated as if it is a
-         * non-constant variable, and therefore any expression referring to such a variable is not considered a constant
-         * expression.
-         * Such referral is modeled as field load operation to a non-static final field. At runtime, it is not possible
-         * to access the value of the field, since the instance of the class that has the field that is the instance
-         * variable is unknown. And, same as the first case, at runtime it is not possible to determine if the variable
-         * is initialized with a constant expression, whose value is independent of the class instance.
-         * <li>An effectively final local variable is evaluated as if a constant variable.
-         * Such a variable is modelled as a variable operation, which does not model if the variable is a final
-         * variable.
-         *</ul>
          *
          * @apiNote {@linkplain jdk.incubator.code##java-code-models-heading Java code models} will model access to a constant
          *          variable as a constant operation whose constant value is the same as the constant variable's value.
          *
-         * @param l the {@link MethodHandles.Lookup} to provide name resolution and access control context
          * @param op the operation to evaluate
          * @param <T> the type of the operation
          * @return an {@code Optional} containing the evaluated result, otherwise an empty {@code Optional} if the
          * operation does not model a constant expression
-         * @throws IllegalArgumentException if a failure to resolve
          * @jls 15.29 Constant Expressions
          */
-        static <T extends Op & JavaExpression> Optional<Object> evaluate(MethodHandles.Lookup l, T op) {
-            return new ConstantExpressionEvaluator(l).evaluate(op);
+        static <T extends Op & JavaExpression> Optional<Object> evaluate(T op) {
+            return new ConstantValueAnalysis().evaluate(op.result());
         }
 
     }
@@ -300,20 +262,23 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             final Body.Builder connectedAncestorBody;
             final FunctionType signature;
             final CodeType functionalInterface;
+            final List<CodeType> additionalInterfaces;
             final boolean isReflectable;
 
             Builder(Body.Builder connectedAncestorBody, FunctionType signature, CodeType functionalInterface) {
                 this.connectedAncestorBody = connectedAncestorBody;
                 this.signature = signature;
                 this.functionalInterface = functionalInterface;
+                this.additionalInterfaces = List.of();
                 this.isReflectable = false;
             }
 
             Builder(Body.Builder connectedAncestorBody, FunctionType signature, CodeType functionalInterface,
-                    boolean isReflectable) {
+                    List<CodeType> additionalInterfaces, boolean isReflectable) {
                 this.connectedAncestorBody = connectedAncestorBody;
                 this.signature = signature;
                 this.functionalInterface = functionalInterface;
+                this.additionalInterfaces = List.copyOf(additionalInterfaces);
                 this.isReflectable = isReflectable;
             }
 
@@ -326,29 +291,47 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             public LambdaOp body(Consumer<Block.Builder> c) {
                 Body.Builder body = Body.Builder.of(connectedAncestorBody, signature);
                 c.accept(body.entryBlock());
-                return new LambdaOp(functionalInterface, body, isReflectable);
+                return new LambdaOp(functionalInterface, body, additionalInterfaces, isReflectable);
+            }
+
+            /**
+             * Adds an additional interface to a lambda operation.
+             *
+             * @param additionalInterface lambda operation's additional interface type
+             * @return the new builder
+             */
+            public Builder additionalInterface(CodeType additionalInterface) {
+                List<CodeType> interfaces = new ArrayList<>(additionalInterfaces);
+                interfaces.add(additionalInterface);
+                return new Builder(connectedAncestorBody, signature, functionalInterface, interfaces, isReflectable);
             }
 
             /**
              * Returns a builder that constructs a reflectable lambda operation.
              *
-             * @return this builder
+             * @return the new builder
              * @see Reflect
              */
             public Builder reflectable() {
-                return new Builder(connectedAncestorBody, signature, functionalInterface, true);
+                return new Builder(connectedAncestorBody, signature, functionalInterface, additionalInterfaces, true);
             }
         }
 
         static final String NAME = "lambda";
+        static final String ATTRIBUTE_LAMBDA_ADDITIONAL_INTERFACES = NAME + ".additionalInterfaces";
         static final String ATTRIBUTE_LAMBDA_IS_REFLECTABLE = NAME + ".isReflectable";
 
         final CodeType functionalInterface;
         final Body body;
+        final List<CodeType> additionalInterfaces;
         final boolean isReflectable;
 
         LambdaOp(ExternalizedOp def) {
-            this(def.resultType(), requireSingleBody(def), optionalBooleanAttribute(def, ATTRIBUTE_LAMBDA_IS_REFLECTABLE));
+            this(def.resultType(),
+                 requireSingleBody(def),
+                 optionalAttribute(def, ATTRIBUTE_LAMBDA_ADDITIONAL_INTERFACES, false, TupleType.class)
+                         .map(TupleType::componentTypes).orElse(List.of()),
+                 optionalBooleanAttribute(def, ATTRIBUTE_LAMBDA_IS_REFLECTABLE));
         }
 
         LambdaOp(LambdaOp that, CodeContext cc, CodeTransformer ct) {
@@ -356,6 +339,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
             this.functionalInterface = that.functionalInterface;
             this.body = that.body.transform(cc, ct).build(this);
+            this.additionalInterfaces = that.additionalInterfaces;
             this.isReflectable = that.isReflectable;
         }
 
@@ -364,10 +348,12 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             return new LambdaOp(this, cc, ct);
         }
 
-        LambdaOp(CodeType functionalInterface, Body.Builder bodyC, boolean isReflectable) {
+        LambdaOp(CodeType functionalInterface, Body.Builder bodyC, List<? extends CodeType> additionalInterfaces,
+                 boolean isReflectable) {
             super(List.of());
 
             this.functionalInterface = functionalInterface;
+            this.additionalInterfaces = List.copyOf(additionalInterfaces);
             this.body = bodyC.build(this);
             this.isReflectable = isReflectable;
         }
@@ -382,6 +368,13 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
          */
         public CodeType functionalInterface() {
             return functionalInterface;
+        }
+
+        /**
+         * {@return the additional interface types modeled by this lambda operation}
+         */
+        public List<CodeType> additionalInterfaces() {
+            return additionalInterfaces;
         }
 
         @Override
@@ -411,7 +404,10 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         @Override
         public Map<String, Object> externalize() {
-            return Map.of(ATTRIBUTE_LAMBDA_IS_REFLECTABLE, isReflectable);
+            return additionalInterfaces.isEmpty()
+                    ? Map.of(ATTRIBUTE_LAMBDA_IS_REFLECTABLE, isReflectable)
+                    : Map.of(ATTRIBUTE_LAMBDA_ADDITIONAL_INTERFACES, CoreType.tupleType(additionalInterfaces),
+                             ATTRIBUTE_LAMBDA_IS_REFLECTABLE, isReflectable);
         }
 
         /**
@@ -3442,33 +3438,36 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
          A SwitchLabel is modeled as a body yielding a boolean value.
 
          If the SwitchLabel is "default" or "case null, default" the predicate body is modeled as one that yields
-         true, and the body has no parameter. Otherwise, the body has one parameter that models the result of the switch
-         selector expression and its content models "case CaseConstant {, CaseConstant}" and
+         true, and the body has no parameters. Otherwise, the body has one parameter that models the result of the
+         switch selector expression and its content models "case CaseConstant {, CaseConstant}" and
          "case CasePattern {, CasePattern} [Guard]".
 
-         An Expression, Block, ThrowStatement, or BlockStatements, associated with a SwitchLabel is modeled as a body
-         yielding the result of the switch expression or void for a switch statement.
-
-         A SwitchBlock is modeled as a sequence of pairs of bodies, generally the first body in a pair, the predicate
-         body, models the SwitchLabel, and the second body, the action body, models the Expression, Block,
-         ThrowStatement, or BlockStatements.
-
-         For a switch statement containing a sequence of two or more SwitchLabel, each SwitchLabel up to but not
-         including the last SwitchLabel is modeled as a pair of bodies, the predicate body modeling the SwitchLabel
-         and a synthesized action body that models fall-through.
+         If the SwitchLabel is "case null" the predicate body is modeled as one that yields the result of comparing
+         the body's parameter with null.
 
          For a SwitchLabel containing a sequence of two or more CaseConstant or CasePattern, the predicate body
-         yields the result of the logical-or of all the predicate bodies modeling each CasePattern.
+         yields the result of the logical-or of all the predicate bodies modeling each CaseConstant or CasePattern.
          For a SwitchLabel containing a CasePattern with a Guard, the predicate body yields the result of the
          logical-and of the predicate body produced for the sequence of CasePattern and the boolean yielding body
          modeling the Guard expression.
 
-         For SwitchLabel that is "default" or "case null, default" the predicate body is modeled as one that yields
-         true, and the body has no parameter. @@@ the corresponding pair of bodies should occur as the last pair
-         in the sequence of pairs modeling the SwitchBlock.
+         An Expression, Block, ThrowStatement, or BlockStatements, associated with a SwitchLabel is modeled as an action
+         body yielding the result of the switch expression or void for a switch statement. The body has no parameters.
 
-         If the SwitchBlock contains a SwitchLabel of "case null [, default]" then switch operation indicates that
+         A SwitchBlock is modeled as a sequence of pairs of bodies, in general, the first body in a pair, the predicate
+         body, models the SwitchLabel, and the second body, the action body, models the Expression, Block,
+         ThrowStatement, or BlockStatements. A SwitchLabel, of a SwitchBlockStatementGroup, with no associated
+         BlockStatements is also modeled as a pair of bodies, the first body in a pair, the predicate body, models the
+         SwitchLabel, and the second synthesized body, the action body, models fall-through to the next action body.
+
+         If the SwitchBlock contains a SwitchLabel of "case null [, default]" then the switch operation indicates that
          null values are accepted for results of the selector expression.
+
+         For a switch expression or enhanced switch statement whose SwitchBlock contains no "default",
+         "case null, default", or "case CasePattern" for an unconditional pattern label, a synthesized pair of bodies
+         occurs at the end of the sequence of bodies. The first synthesized body in the pair, the predicate body, has
+         the same form as the predicate body modeling "default", and the second synthesized body, the action body,
+         models the throwing of a MatchException.
          */
 
         SwitchOp(Value target, SwitchNullHandling nullHandling, List<Body.Builder> bodyCs) {
@@ -3499,62 +3498,82 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                     e -> e instanceof JavaOp.YieldOp yop && yop.targetsOrAttemptsToExit(this));
         }
 
-        @Override
-        public Block.Builder lower(Block.Builder b, BiFunction<Block.Builder, Op, Block.Builder> inherited) {
-            Value selectorExpression = b.context().getValue(operands().get(0));
+        static boolean isNullLabel(Body labelBody) {
+            //@@@ when op pattern matching is ready, we can use it
+            return labelBody != null &&
+                    labelBody.blocks().size() == 1 &&
+                    labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yieldOp &&
+                    yieldOp.yieldValue() instanceof Result opr &&
+                    opr.op() instanceof EqOp eqOp &&
+                    eqOp.operands().stream().anyMatch(v -> v instanceof Result r && r.op() instanceof ConstantOp cop
+                            && cop.value() == null);
+        }
 
-            // @@@ Add this during model generation?
-            // If no "case null [, default]" then perform null check on result of selector expression
-            if (!(selectorExpression.type() instanceof PrimitiveType) && !handleNulls) {
-                Block.Builder continueBlock = b.block();
-                Block.Builder throwBlock = b.block();
+        static boolean isDefaultLabel(Body labelBody) {
+            return labelBody != null &&
+                    labelBody.blocks().size() == 1 &&
+                    labelBody.entryBlock().parameters().isEmpty() &&
+                    labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yop &&
+                    yop.yieldValue().declaringElement() instanceof ConstantOp cop &&
+                    cop.resultType().equals(BOOLEAN) &&
+                    cop.value() instanceof Boolean trueValue && trueValue;
+        }
 
-                MethodRef equalsRef = MethodRef.method(Objects.class, "equals", boolean.class, Object.class, Object.class);
-                Result p = b.add(invoke(equalsRef, selectorExpression, b.add(constant(J_L_OBJECT, null))));
-                b.add(conditionalBranch(p, throwBlock.reference(), continueBlock.reference()));
-
-                throwBlock.add(throw_(
-                        throwBlock.add(new_(MethodRef.constructor(NullPointerException.class)))
-                ));
-
-                b = continueBlock;
-            }
-
-            // Default case is modeled as predicateBody with no parameters
-            // that yields a constant boolean value of true
-            int defaultCaseIndex = -1;
-            for (int i = 0; i < bodies().size(); i += 2) {
-                Body predicateBody = bodies().get(i);
-                Block predicateEntryBlock = predicateBody.entryBlock();
-                if (predicateEntryBlock.parameters().isEmpty() &&
-                        predicateEntryBlock.terminatingOp() instanceof CoreOp.YieldOp yop &&
-                        yop.yieldValue().declaringElement() instanceof ConstantOp cop &&
-                        cop.resultType().equals(BOOLEAN) &&
-                        cop.value() instanceof Boolean trueValue && trueValue) {
-                    defaultCaseIndex = i;
-                    break;
+        private int findDefLabelIdx() {
+            for (int i = 0; i < bodies.size(); i += 2) {
+                if (isDefaultLabel(bodies.get(i))) {
+                    return i;
                 }
             }
+            return -1;
+        }
 
-            // Create predicate and action blocks
-            List<Block.Builder> blocks = new ArrayList<>(bodies().size());
-            // Reuse incoming block for the first predicate
-            int reuseIdx = 0;
-            for (int i = 0; i < bodies().size(); i ++) {
-                if (i == defaultCaseIndex) {
-                    // No block needed for default predicate
-                    blocks.add(null);
-                    if (i == 0) {
-                        // The first predicate is default. Reuese incoming block
-                        // for the default action block itself if the switch is
-                        // only-default, or for the next predicate otherwise
-                        reuseIdx = bodies().size() > 2 ? i + 2 : i + 1;
+        private int findNullLabelIdx(int defLabelIdx) {
+            for (int i = 0; i < bodies.size(); i += 2) {
+                if (isNullLabel(bodies.get(i))) {
+                    return i;
+                }
+            }
+            // case null can be merged with default
+            return handleNulls ? defLabelIdx : -1;
+        }
+
+        @Override
+        public Block.Builder lower(Block.Builder b, BiFunction<Block.Builder, Op, Block.Builder> inherited) {
+            // map bodies to blocks
+            List<Block.Builder> blocks = new ArrayList<>();
+            int defLabelIdx = findDefLabelIdx();
+            int nullLabelIdx = findNullLabelIdx(defLabelIdx);
+            Value selectorExpression = b.context().getValue(operands().getFirst());
+            boolean selectorCanBeNull = !(selectorExpression.type() instanceof PrimitiveType);
+            // decide which label will use the incoming block
+            // if selector can be null the incoming block will be used for null check
+            int reuseIdx = -1;
+            if (!selectorCanBeNull) {
+                int i = 0;
+                if (i == defLabelIdx) {
+                    i += 2;
+                    if (i > bodies.size() - 1) { // sw has default only
+                        i = defLabelIdx + 1;
                     }
+                }
+                reuseIdx = i;
+            }
+            for (int i = 0; i < bodies.size(); i++) {
+                if (i == defLabelIdx || i == nullLabelIdx) {
+                    blocks.add(null);
                 } else if (i == reuseIdx) {
                     blocks.add(b);
                 } else {
                     blocks.add(b.block());
                 }
+            }
+
+            // setup for fallthrough
+            for (int i = 1; i < bodies.size() - 2; i += 2) {
+                Body actionBody = bodies().get(i);
+                Block.Builder nextActionBlock = blocks.get(i + 2);
+                BranchTarget.setBranchTarget(b.context(), actionBody, null, nextActionBlock);
             }
 
             boolean hasYieldStatements = hasYieldStatements();
@@ -3580,59 +3599,54 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 if (hasYieldStatements) {
                     BranchTarget.setBranchTarget(b.context(), this, exit, null);
                 }
-            } else {
+            } else if (!bodies.isEmpty()) {
                 exit = b.block();
                 if (resultType() != VOID) {
                     Value r = exit.parameter(resultType());
                     exit.context().mapValue(result(), r);
                 }
                 BranchTarget.setBranchTarget(b.context(), this, exit, null);
+            } else {
+                exit = selectorCanBeNull ? b.block() : b;
             }
 
-            // Set action body's continue target to next action block for lowering of SwitchFallThroughOp
-            for (int i = 1; i < bodies().size() - 2; i += 2) {
-                Body actionBody = bodies().get(i);
-                Block.Builder nextActionBlock = blocks.get(i + 2);
-                BranchTarget.setBranchTarget(b.context(), actionBody, null, nextActionBlock);
-            }
-
-            for (int i = 0; i < bodies().size(); i += 2) {
-                Body predicateBody = bodies().get(i);
-                Block.Builder predicateBlock = blocks.get(i);
-                Body actionBody = bodies().get(i + 1);
-                Block.Builder actionBlock = blocks.get(i + 1);
-
-                // Lower predicate body for non-default cases
-                if (i != defaultCaseIndex) {
-                    int nextPredicateIdx = i + 2;
-                    if (nextPredicateIdx == defaultCaseIndex) {
-                        nextPredicateIdx += 2;
-                    }
-
-                    Block.Builder noMatchBlock;
-                    if (nextPredicateIdx < bodies().size()) {
-                        noMatchBlock = blocks.get(nextPredicateIdx);
-                    } else if (defaultCaseIndex != -1) {
-                        noMatchBlock = blocks.get(defaultCaseIndex + 1);
-                    } else if (this instanceof SwitchExpressionOp) {
-                        // If switch expression, the last predicate body should be unconditional
-                        // and no conditional branch should be required. Rather than verifying
-                        // that create a no match block that terminates with unreachable
-                        noMatchBlock = b.block();
-                        noMatchBlock.add(unreachable());
-                    } else {
-                        noMatchBlock = exit;
-                    }
-
-                    ControlFlowBooleanExpressionOp.lowerBooleanBody(predicateBlock, predicateBody, List.of(selectorExpression),
-                            new ControlFlowBooleanExpressionOp.ConditionalBranchContinuation(actionBlock.reference(), noMatchBlock.reference()),
-                            inherited);
+            // null check
+            if (selectorCanBeNull) {
+                Block.Builder nullAction;
+                if (nullLabelIdx != -1) {
+                    nullAction = blocks.get(nullLabelIdx + 1);
+                } else {
+                    nullAction = b.block();
+                    nullAction.add(throw_(nullAction.add(new_(MethodRef.constructor(NullPointerException.class)))));
                 }
+                Block.Builder noMatch = nextPredicate(0, blocks, exit, defLabelIdx, nullLabelIdx);
 
+                Result cnull = b.add(constant(selectorExpression.type(), null));
+                Result p = b.add(eq(selectorExpression, cnull));
+                b.add(conditionalBranch(p, nullAction.reference(), noMatch.reference()));
+            }
+
+            // lower predicates
+            for (int i = 0; i < bodies.size(); i += 2) {
+                if (i == defLabelIdx || i == nullLabelIdx) {
+                    continue;
+                }
+                Body predBody = bodies.get(i);
+                Block.Builder predBlock = blocks.get(i);
+                Block.Builder actionBlock = blocks.get(i + 1);
+                Block.Builder noMatch = nextPredicate(i + 2, blocks, exit, defLabelIdx, nullLabelIdx);
+                ControlFlowBooleanExpressionOp.lowerBooleanBody(predBlock, predBody, List.of(selectorExpression),
+                        new ControlFlowBooleanExpressionOp.ConditionalBranchContinuation(actionBlock.reference(),
+                                noMatch.reference()), inherited);
+            }
+
+            // lower actions
+            for (int i = 1; i < bodies.size(); i += 2) {
+                Body actionBody = bodies.get(i);
+                Block.Builder actionBlock = blocks.get(i);
                 if (isBooleanExpression) {
                     ControlFlowBooleanExpressionOp.lowerBooleanBody(actionBlock, actionBody, List.of(), continuation, inherited);
                 } else {
-                    // Lower action body for all cases
                     actionBlock.transformBody(actionBody, List.of(), loweringTransformer(inherited,
                             (block, op) -> switch (op) {
                                 case CoreOp.YieldOp yop -> {
@@ -3646,8 +3660,31 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                             }));
                 }
             }
-
             return exit;
+        }
+
+        Block.Builder nextPredicate(int startPos, List<Block.Builder> blocks, Block.Builder exit, int defLabelIdx,
+                                    int nullLabelIdx) {
+            // look for the next predicate starting from the position indicated by startPos param
+            // this logic is needed when lowering a predicate body
+            // more specifically when lowering the yield of the boolean value to cond_branch %p action_block next_predicate
+            int i = startPos;
+            while (i == defLabelIdx || i == nullLabelIdx) {
+                i += 2;
+            }
+            if (i > bodies.size() - 1) {
+                if (defLabelIdx != -1) {
+                    return blocks.get(defLabelIdx + 1);
+                } else if (this instanceof SwitchStatementOp) {
+                    return exit;
+                } else {
+                    Block.Builder block = exit.block();
+                    block.add(unreachable());
+                    return block;
+                }
+            } else {
+                return blocks.get(i);
+            }
         }
 
         /**
@@ -3661,25 +3698,13 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             /*
             case null is modeled like this:
             (%4 : T)boolean -> {
-                %5 : java.lang.Object = constant @null;
-                %6 : boolean = invoke %4 %5 @"java.util.Objects::equals(java.lang.Object, java.lang.Object)boolean";
+                %5 : T = constant @null;
+                %6 : boolean = eq %4 %5;
                 yield %6;
             }
             * */
             for (int i = 0; i < bodies().size() - 2; i+=2) {
-                Body labelBody = bodies().get(i);
-                if (labelBody.blocks().size() != 1) {
-                    continue; // we skip, for now
-                }
-                Op terminatingOp = bodies().get(i).entryBlock().terminatingOp();
-                //@@@ when op pattern matching is ready, we can use it
-                if (terminatingOp instanceof CoreOp.YieldOp yieldOp &&
-                        yieldOp.yieldValue() instanceof Op.Result opr &&
-                        opr.op() instanceof InvokeOp invokeOp &&
-                        invokeOp.invokeReference().equals(
-                                MethodRef.method(Objects.class, "equals", boolean.class, Object.class, Object.class)) &&
-                        invokeOp.operands().stream().anyMatch(o -> o instanceof Op.Result r &&
-                                r.op() instanceof ConstantOp cop && cop.value() == null)) {
+                if (isNullLabel(bodies().get(i))) {
                     return true;
                 }
             }
@@ -3718,7 +3743,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
         }
 
         SwitchExpressionOp(CodeType resultType, Value target, SwitchNullHandling nullHandling, List<Body.Builder> bodyCs) {
-            super(target, nullHandling, requireBodyPairs(NAME, bodyCs));
+            super(target, nullHandling, requireBodyPairs(NAME, requireMinBodies(NAME, bodyCs, 2)));
             this.resultType = resultType == null ? bodies.get(1).yieldType() : resultType;
         }
 
@@ -3756,7 +3781,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
         }
 
         SwitchStatementOp(Value target, SwitchNullHandling nullHandling, List<Body.Builder> bodyCs) {
-            super(target, nullHandling, requireBodyPairs(NAME, bodyCs));
+            super(target, nullHandling, requireBodyPairs(NAME, requireMinBodies(NAME, bodyCs, nullHandling == SwitchNullHandling.ALLOW_NULL ? 2 : 0)));
         }
 
         @Override
@@ -6463,7 +6488,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
      * @return the lambda operation
      */
     public static LambdaOp lambda(CodeType functionalInterface, Body.Builder body) {
-        return new LambdaOp(functionalInterface, body, false);
+        return new LambdaOp(functionalInterface, body, List.of(), false);
     }
 
     /**
@@ -6475,7 +6500,22 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
      * @return the lambda operation
      */
     public static LambdaOp lambda(CodeType functionalInterface, Body.Builder body, boolean isReflectable) {
-        return new LambdaOp(functionalInterface, body, isReflectable);
+        return new LambdaOp(functionalInterface, body, List.of(), isReflectable);
+    }
+
+    /**
+     * Creates a lambda operation.
+     *
+     * @param functionalInterface  the lambda operation's functional interface type
+     * @param body                 the body of the lambda operation
+     * @param additionalInterfaces the lambda operation's additional interface types
+     * @param isReflectable        true if the lambda is reflectable
+     * @return the lambda operation
+     */
+    public static LambdaOp lambda(CodeType functionalInterface, Body.Builder body,
+                                  List<? extends CodeType> additionalInterfaces,
+                                  boolean isReflectable) {
+        return new LambdaOp(functionalInterface, body, additionalInterfaces, isReflectable);
     }
 
     /**

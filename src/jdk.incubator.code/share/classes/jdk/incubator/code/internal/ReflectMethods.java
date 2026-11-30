@@ -230,7 +230,9 @@ public class ReflectMethods extends TreeTranslatorPrev {
                 }
                 // create a static method that returns the op
                 Name methodName = methodName(symbolToErasedMethodRef(tree.sym));
-                opMethodDecls.add(opMethodDecl(methodName));
+                JCMethodDecl opMethod = opMethodDecl(methodName);
+                currentClassSym.members().enter(opMethod.sym);
+                opMethodDecls.add(opMethod);
                 ops.put(methodName.toString(), funcOp);
             }
         }
@@ -325,11 +327,10 @@ public class ReflectMethods extends TreeTranslatorPrev {
             // create a static method that returns the FuncOp representing the lambda
             Name lambdaName = lambdaName();
             JCMethodDecl opMethod = opMethodDecl(lambdaName);
-            opMethodDecls.add(opMethod);
             ops.put(lambdaName.toString(), funcOp);
 
             // leave the lambda in place, but also leave a trail for LambdaToMethod
-            tree.codeReflectionInfo = new CodeReflectionInfo(opMethod.sym, crSyms.reflectableLambdaMetafactory);
+            tree.codeReflectionInfo = new CodeReflectionInfo(opMethod, crSyms.reflectableLambdaMetafactory);
         }
         boolean prevCodeReflectionEnabled = codeReflectionEnabled;
         try {
@@ -364,8 +365,7 @@ public class ReflectMethods extends TreeTranslatorPrev {
             Name lambdaName = lambdaName();
             ops.put(lambdaName.toString(), funcOp);
             JCMethodDecl opMethod = opMethodDecl(lambdaName);
-            opMethodDecls.add(opMethod);
-            tree.codeReflectionInfo = new CodeReflectionInfo(opMethod.sym, crSyms.reflectableLambdaMetafactory);
+            tree.codeReflectionInfo = new CodeReflectionInfo(opMethod, crSyms.reflectableLambdaMetafactory);
         }
         super.visitReference(tree);
     }
@@ -401,7 +401,6 @@ public class ReflectMethods extends TreeTranslatorPrev {
         var mt = new MethodType(com.sun.tools.javac.util.List.nil(), crSyms.opType,
                 com.sun.tools.javac.util.List.nil(), syms.methodClass);
         var ms = new MethodSymbol(PRIVATE | STATIC | SYNTHETIC, methodName, mt, currentClassSym);
-        currentClassSym.members().enter(ms);
 
         // Create the method body calling the synthetic inner class method of the same name
         var body = make.Return(make.App(make.Ident(new MethodSymbol(PRIVATE | STATIC | SYNTHETIC, methodName, mt, codeModelsClassSym))));
@@ -638,7 +637,13 @@ public class ReflectMethods extends TreeTranslatorPrev {
             stack = stack.parent;
         }
 
-        Value varOpValue(Symbol sym) {
+        Value getVarValue(Symbol sym) {
+            Value value = getValue(sym);
+            Assert.check(value.type() instanceof VarType);
+            return value;
+        }
+
+        Value getValue(Symbol sym) {
             BodyStack s = stack;
             while (s != null) {
                 Value v = s.localToOp.get(sym);
@@ -862,7 +867,7 @@ public class ReflectMethods extends TreeTranslatorPrev {
                     Symbol sym = assign.sym;
                     switch (sym.getKind()) {
                         case LOCAL_VARIABLE, BINDING_VARIABLE, PARAMETER, EXCEPTION_PARAMETER -> {
-                            Value varOp = varOpValue(sym);
+                            Value varOp = getVarValue(sym);
                             append(CoreOp.varStore(varOp, result));
                         }
                         case FIELD -> {
@@ -971,7 +976,7 @@ public class ReflectMethods extends TreeTranslatorPrev {
                     Symbol sym = assign.sym;
                     switch (sym.getKind()) {
                         case LOCAL_VARIABLE, BINDING_VARIABLE, PARAMETER -> { // exception parameters not valid here!
-                            Value varOp = varOpValue(sym);
+                            Value varOp = getVarValue(sym);
 
                             Op.Result lhsOpValue = append(CoreOp.varLoad(varOp));
                             // Scan the rhs
@@ -1049,7 +1054,8 @@ public class ReflectMethods extends TreeTranslatorPrev {
             switch (sym.getKind()) {
                 case LOCAL_VARIABLE -> {
                     if (sym instanceof VarSymbol variable && variable.getConstantValue() != null) {
-                        result = varOpValue(sym);
+                        result = getValue(sym);
+                        Assert.check(!(result.type() instanceof VarType));
                     } else {
                         result = loadVar(sym);
                     }
@@ -1087,8 +1093,7 @@ public class ReflectMethods extends TreeTranslatorPrev {
         }
 
         private Value loadVar(Symbol sym) {
-            Value varOp = varOpValue(sym);
-            Assert.check(varOp.type() instanceof VarType);
+            Value varOp = getVarValue(sym);
             return append(CoreOp.varLoad(varOp));
         }
 
@@ -1533,7 +1538,8 @@ public class ReflectMethods extends TreeTranslatorPrev {
 
         @Override
         public void visitLambda(JCTree.JCLambda tree) {
-            final FunctionType lambdaType = typeToFunctionType(types.findDescriptorType(tree.target));
+            final Type descriptorType = types.findDescriptorType(tree.target);
+            final FunctionType lambdaType = typeToFunctionType(descriptorType);
 
             // Push quoted body for a reflectable lambda
 
@@ -1561,7 +1567,7 @@ public class ReflectMethods extends TreeTranslatorPrev {
             }
 
             // Scan the lambda body
-            Type lambdaReturnType = tree.getDescriptorType(types).getReturnType();
+            Type lambdaReturnType = descriptorType.getReturnType();
             if (tree.getBodyKind() == LambdaExpressionTree.BodyKind.EXPRESSION) {
                 Value exprVal = toValue(((JCExpression) tree.body), lambdaReturnType);
                 if (!lambdaReturnType.hasTag(TypeTag.VOID)) {
@@ -1581,9 +1587,21 @@ public class ReflectMethods extends TreeTranslatorPrev {
             }
 
             // Get the functional interface type
-            JavaType fiType = typeToCodeType(tree.target);
+            Type fiType = tree.target;
+            List<Type> miTypes = new ArrayList<>();
+            if (fiType.isIntersection()) {
+                Symbol descriptor = types.findDescriptorSymbol(fiType.tsym);
+                fiType = types.asSuper(tree.target, descriptor.owner);
+                for (Type t : types.directSupertypes(tree.target)) {
+                    if (t.tsym != fiType.tsym && t.tsym != syms.objectType.tsym) {
+                        miTypes.add(t);
+                    }
+                }
+            }
             // build functional lambda
-            Op lambdaOp = JavaOp.lambda(fiType, stack.body, true);
+            Op lambdaOp = JavaOp.lambda(typeToCodeType(fiType), stack.body,
+                    miTypes.stream().map(t -> typeToCodeType(t)).toList(),
+                    true);
 
             // Pop lambda body
             popBody();
@@ -1849,7 +1867,11 @@ public class ReflectMethods extends TreeTranslatorPrev {
                 Value localTarget = stack.block.parameters().get(0);
                 final Value localResult;
                 if (c.labels.size() == 1) {
-                    localResult = processConstantLabel(localTarget, ccl);
+                    if (TreeInfo.isNull(ccl.expr)) {
+                        localResult = append(JavaOp.eq(localTarget, append(CoreOp.constant(localTarget.type(), null))));
+                    } else {
+                        localResult = processConstantLabel(localTarget, ccl);
+                    }
                 } else {
                     List<Body.Builder> clBodies = new ArrayList<>();
                     for (JCTree.JCCaseLabel cl : c.labels) {
@@ -2709,7 +2731,7 @@ public class ReflectMethods extends TreeTranslatorPrev {
                     recvType = types.asSuper(recvType, sym);
                 }
                 VarSymbol vsym = makeSyntheticVar("rec$", recvType);
-                receiverVar = make.VarDef(vsym, tree.getQualifierExpression());
+                receiverVar = make.VarDef(vsym, attr.makeNullCheck(tree.getQualifierExpression()));
             }
         }
 

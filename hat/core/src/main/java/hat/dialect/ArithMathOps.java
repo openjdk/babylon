@@ -25,12 +25,11 @@
 package hat.dialect;
 
 import hat.codetypes.ConstantType;
-import hat.codetypes.TensorType;
+import hat.codetypes.TileType;
 import jdk.incubator.code.AbstractOp;
 import jdk.incubator.code.CodeContext;
 import jdk.incubator.code.CodeTransformer;
 import jdk.incubator.code.CodeType;
-import jdk.incubator.code.Op;
 import jdk.incubator.code.Value;
 import jdk.incubator.code.dialect.java.JavaType;
 import jdk.incubator.code.extern.ExternalizedOp;
@@ -74,7 +73,7 @@ public class ArithMathOps {
         protected StringBuilder externalizeShape() {
             StringBuilder builder = new StringBuilder();
             if (resultType instanceof ConstantType constantType
-                    && constantType.value() instanceof TensorType tensorType) {
+                    && constantType.value() instanceof TileType tensorType) {
                 builder.append("shape: ").append(Arrays.toString(tensorType.shape().toArray()));
             }
             return builder;
@@ -122,7 +121,7 @@ public class ArithMathOps {
                 return n.floatValue();
             } else if (codeType.equals(JavaType.DOUBLE) && value instanceof Number n) {
                 return n.doubleValue();
-            } else if (codeType instanceof TensorType tt) {
+            } else if (codeType instanceof TileType tt) {
                 return processConstantValue(tt.elementType(), value);
             }
             throw new UnsupportedOperationException("Unsupported constant type and value: " + codeType + " " + value);
@@ -233,8 +232,8 @@ public class ArithMathOps {
             return new ReshapeOp(this, cc);
         }
 
-        ReshapeOp(CodeType type, Value a) {
-            super(NAME, type, List.of(a));
+        ReshapeOp(CodeType type, Value tensor, Value shape) {
+            super(NAME, type, List.of(tensor, shape));
         }
 
         @Override
@@ -261,8 +260,8 @@ public class ArithMathOps {
             return new PermuteOp(this, cc);
         }
 
-        PermuteOp(CodeType type, Value a) {
-            super(NAME, type, List.of(a));
+        PermuteOp(CodeType type, Value tensor, Value shape) {
+            super(NAME, type, List.of(tensor, shape));
         }
 
         @Override
@@ -444,12 +443,12 @@ public class ArithMathOps {
         return new TransposeOp(type, a);
     }
 
-    public static ReshapeOp reshape(CodeType type, Value a) {
-        return new ReshapeOp(type, a);
+    public static ReshapeOp reshape(CodeType type, Value tensor, Value shape) {
+        return new ReshapeOp(type, tensor, shape);
     }
 
-    public static PermuteOp permute(CodeType type, Value a) {
-        return new PermuteOp(type, a);
+    public static PermuteOp permute(CodeType type, Value tensor, Value shape) {
+        return new PermuteOp(type, tensor, shape);
     }
 
     public static MMAOp mma(Value tensorA, Value tensorB, Value tensorC) {

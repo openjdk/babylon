@@ -26,10 +26,9 @@ package hat.buffer;
 
 import hat.Accelerator;
 import optkl.ifacemapper.BoundSchema;
-import optkl.ifacemapper.Buffer;
 import optkl.ifacemapper.Schema;
 
-public interface TensorF16 extends Buffer, Half {
+public interface TensorF16 extends Tensor, Half {
 
     int m();
     short array(long index);
@@ -37,7 +36,7 @@ public interface TensorF16 extends Buffer, Half {
 
     Schema<TensorF16> schema = Schema.of(TensorF16.class, f16array ->
             f16array.arrayLen("m")
-                    .pad(120)
+                    .pad(124)
                     .array("array"));
 
     static TensorF16 create(Accelerator accelerator, int length){

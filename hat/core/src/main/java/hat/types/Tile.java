@@ -24,10 +24,9 @@
  */
 package hat.types;
 
+import hat.DimMap;
 import hat.Shape;
-import hat.buffer.Tensor2DF16;
-import hat.buffer.Tensor2DF32;
-import hat.buffer.TensorF32;
+import hat.buffer.Tensor;
 import jdk.incubator.code.CodeType;
 import optkl.IfaceValue;
 
@@ -53,40 +52,109 @@ import optkl.IfaceValue;
  */
 public record Tile() implements IfaceValue {
 
+    /**
+     * Add two tiles.
+     * @param aTile tile A
+     * @param bTile tile B
+     *
+     * @return {@link Tile}
+     */
     public static Tile add(Tile aTile, Tile bTile) {
-        throw new UnsupportedOperationException("TileOp.add is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.add is a compiler intrinsic.");
     }
 
+    /**
+     * Add a tile with a scalar value.
+     *
+     * @param aTile tile
+     * @param val scalar value
+     * @return {@link Tile}
+     * @param <T extends Number>
+     */
     public static <T extends Number> Tile add(Tile aTile, T val) {
-        throw new UnsupportedOperationException("TileOp.add is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.add is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile add(T val, Tile aTile) {
-        throw new UnsupportedOperationException("TileOp.add is a compiler intrinsic.");
+    /**
+     * Add a scalar value with a tile.
+     *
+     * @param val scalar value
+     * @param tile tile
+     * @return {@link Tile}
+     * @param <T extends Number>
+     */
+    public static <T extends Number> Tile add(T val, Tile tile) {
+        throw new UnsupportedOperationException("Tile.add is a compiler intrinsic.");
     }
 
+    /**
+     * Subtract two tiles
+     *
+     * @param aTile tile A
+     * @param bTile tile B
+     * @return {@link Tile}
+     */
     public static Tile sub(Tile aTile, Tile bTile) {
-        throw new UnsupportedOperationException("TileOp.sub is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.sub is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile sub(Tile aTile, T val) {
-        throw new UnsupportedOperationException("TileOp.sub is a compiler intrinsic.");
+    /**
+     * Subtract a scalar value from a tile
+     *
+     * @param tile tile
+     * @param val scalar value
+     * @return {@link Tile}
+     * @param <T extends Number>
+     */
+    public static <T extends Number> Tile sub(Tile tile, T val) {
+        throw new UnsupportedOperationException("Tile.sub is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile sub(T val, Tile aTile) {
-        throw new UnsupportedOperationException("TileOp.sub is a compiler intrinsic.");
+    /**
+     * Subtract a tile from a scalar value. The value is broadcasted to the tile size.
+     *
+     * @param val value
+     * @param tile tile
+     * @return {@link Tile}
+     * @param <T extends Number>
+     */
+    public static <T extends Number> Tile sub(T val, Tile tile) {
+        throw new UnsupportedOperationException("Tile.sub is a compiler intrinsic.");
     }
 
+    /**
+     * Multiply two tiles
+     *
+     * @param aTile tile A
+     * @param bTile tile B
+     * @return {@link Tile}
+     */
     public static Tile mul(Tile aTile, Tile bTile) {
-        throw new UnsupportedOperationException("TileOp.mul is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.mul is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile mul(Tile aTile, T val) {
-        throw new UnsupportedOperationException("TileOp.mul is a compiler intrinsic.");
+    /**
+     * Multiply a tile by a scalar value
+     *
+     * @param tile tile
+     * @param val scalar value
+     * @return {@link Tile}
+     * @param <T extends Number>
+     */
+    public static <T extends Number> Tile mul(Tile tile, T val) {
+        throw new UnsupportedOperationException("Tile.mul is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile mul(T val, Tile aTile) {
-        throw new UnsupportedOperationException("TileOp.mul is a compiler intrinsic.");
+    /**
+     * Multiply a value by a tile.
+     *
+     * @param tile tile
+     * @param val scalar value
+     * @return {@link Tile}
+     * @param <T extends Number>
+     */
+    public static <T extends Number> Tile mul(T val, Tile tile) {
+        throw new UnsupportedOperationException("Tile.mul is a compiler intrinsic.");
     }
 
     /**
@@ -97,15 +165,15 @@ public record Tile() implements IfaceValue {
      * @return
      */
     public static Tile truediv(Tile aTile, Tile bTile) {
-        throw new UnsupportedOperationException("TileOp.truediv is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
     }
 
     public static <T extends Number> Tile truediv(Tile aTile, T val) {
-        throw new UnsupportedOperationException("TileOp.truediv is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
     }
 
     public static <T extends Number> Tile truediv(T val, Tile aTile) {
-        throw new UnsupportedOperationException("TileOp.truediv is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
     }
 
     /**
@@ -116,142 +184,232 @@ public record Tile() implements IfaceValue {
      * @return
      */
     public static Tile ceildiv(Tile aTile, Tile bTile) {
-        throw new UnsupportedOperationException("TileOp.ceildiv is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
     }
 
     public static <T extends Number> Tile ceildiv(Tile aTile, T val) {
-        throw new UnsupportedOperationException("TileOp.ceildiv is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
     }
 
     public static <T extends Number> Tile ceildiv(T val, Tile aTile) {
-        throw new UnsupportedOperationException("TileOp.ceildiv is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
     }
 
     public static int ceildiv(int a, int b) {
-        throw new UnsupportedOperationException("TileOp.ceildiv is a compiler intrinsic.");
-    }
-
-    public static Tile transpose(Tile aTile) {
-        throw new UnsupportedOperationException("TileOp.transpose is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
     }
 
     /**
-     * Reshape an input tile to another shape
+     * Transpose the two axes of the input tile. If the input tile is 2-dimensional,
+     * then the axes are transposed. If the input tile is n-dimensional (n > 2),
+     * then this operation only transposes the first two axes.
+     *
+     * @param tile
+     * @return {@link Tile}
+     */
+    public static Tile transpose(Tile tile) {
+        throw new UnsupportedOperationException("Tile.transpose is a compiler intrinsic.");
+    }
+
+    /**
+     * Reshape an input tile with another shape.
      *
      * @param aTile
      * @param aShape
-     * @return
+     *
+     * @return {@link Tile}
      */
     public static Tile reshape(Tile aTile, Shape aShape) {
-        throw new UnsupportedOperationException("TileOp.reshape is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.reshape is a compiler intrinsic.");
     }
 
     public static Tile sum(Tile aTile, int axis) {
-        throw new UnsupportedOperationException("TileOp.sum is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
     }
 
     public static Tile min(Tile aTile, int axis) {
-        throw new UnsupportedOperationException("TileOp.min is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
     public static int min(final int a, final int b) {
-        throw new UnsupportedOperationException("TileOp.min is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
-    public static Tile max(Tile aTile, int axis) {
-        throw new UnsupportedOperationException("TileOp.max is a compiler intrinsic.");
+    public static Tile max(Tile tile, int axis) {
+        throw new UnsupportedOperationException("Tile.max is a compiler intrinsic.");
     }
 
-    public static int numTiles(TensorF32 input, int dimension, int tileSize) {
-        throw new UnsupportedOperationException("TileOp.numTiles is a compiler intrinsic.");
+    /**
+     * Computes the number of tiles for an input tensor using the axis (second parameter)
+     * with the tile size.
+     * @param input Inpute tensor from global memory.
+     * @param axis dimension to compute
+     * @param tileSize input tile size. This is equivalent to shape(value).
+     * @return {@link Tile}
+     */
+    public static int numTiles(Tensor input, int axis, int tileSize) {
+        throw new UnsupportedOperationException("Tile.numTiles is a compiler intrinsic.");
     }
 
-    public static int numTiles(TensorF32 input, int dimension, Shape shape) {
-        throw new UnsupportedOperationException("TileOp.numTiles is a compiler intrinsic.");
+    /**
+     * Computes the number of tiles for an input tensor using the axis (second parameter)
+     * with the specified shape.
+     * @param input Inpute tensor from global memory.
+     * @param axis dimension to compute
+     * @param shape a sequence of int values to specify the shape of the tile
+     * @return {@link Tile}
+     */
+    public static int numTiles(Tensor input, int axis, Shape shape) {
+        throw new UnsupportedOperationException("Tile.numTiles is a compiler intrinsic.");
     }
 
-    public static int numTiles(Tensor2DF32 input, int dimension, Shape shape) {
-        throw new UnsupportedOperationException("TileOp.numTiles is a compiler intrinsic.");
-    }
-
-    public static int numTiles(Tensor2DF16 input, int dimension, Shape shape) {
-        throw new UnsupportedOperationException("TileOp.numTiles is a compiler intrinsic.");
-    }
-
+    /**
+     * Creates and initializes a tile with a specific shape to a given float (F32) value.
+     * @param shape input shape
+     * @param value init value
+     * @return {@link Tile}
+     */
     public static Tile full(Shape shape, float value) {
-        throw new UnsupportedOperationException("TileOp.full is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.full is a compiler intrinsic.");
     }
 
+    /**
+     * Perform a Matrix-Multiple-Accumulate operation (a * b + c)
+     * @param tileA tile A
+     * @param tileB tile B
+     * @param accumulator accumulator
+     * @return {@link Tile}
+     */
     public static Tile mma(Tile tileA, Tile tileB, Tile accumulator) {
-        throw new UnsupportedOperationException("TileOp.mma is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.mma is a compiler intrinsic.");
     }
 
-    public static Tile zeros(final int axis0) {
-        throw new UnsupportedOperationException("TileOp.zeros is a compiler intrinsic.");
+    /**
+     * It creates a new tile and set the initial value to zeros.
+     * By default, the tensor type is {@link hat.DType#FLOAT}.
+     * @param shape
+     * @return {@link Tile}
+     */
+    public static Tile zeros(Shape shape) {
+        throw new UnsupportedOperationException("Tile.zeros is a compiler intrinsic.");
     }
 
-    public static Tile zeros(final int axis0, final int axis1) {
-        throw new UnsupportedOperationException("TileOp.zeros is a compiler intrinsic.");
+    /**
+     * It creates a new tile and set the initial value to ones.
+     * By default, the tensor type is {@link hat.DType#FLOAT}.
+     * @param shape
+     * @return {@link Tile}
+     */
+    public static Tile ones(Shape shape) {
+        throw new UnsupportedOperationException("Tile.ones is a compiler intrinsic.");
     }
 
-    public static Tile zeros(final int axis0, final int axis1, final int axis2) {
-        throw new UnsupportedOperationException("TileOp.zeros is a compiler intrinsic.");
+    /**
+     * It creates a new tile and set the initial value to ones.
+     *
+     * @param shape
+     * @param codeType
+     *
+     * @return {@link Tile}
+     */
+    public static Tile ones(Shape shape, CodeType codeType) {
+        throw new UnsupportedOperationException("Tile.ones is a compiler intrinsic.");
     }
+
 
     /**
      * Creates a 1D-tile with sequence elements starting with zero.
      * <p>
      * <code>
-     * var tile = TileOp.arange(4); // [0, 1, 2, 3]
+     * var tile = Tile.arange(4); // [0, 1, 2, 3]
      * </code>
      * </p>
      * <p>
-     * If not code type is passed, then it is assumed F32 (FLOAT) Type
+     * DType for this expression is Integer (JavaType.INT)
      *
      * @param size
      * @return {@link Tile}
      */
     public static Tile arange(final int size) {
-        throw new UnsupportedOperationException("TileOp.arange is a compiler intrinsic.");
+        throw new UnsupportedOperationException("Tile.arange is a compiler intrinsic.");
     }
 
-    public static Tile arange(final int size, CodeType codeType) {
-        throw new UnsupportedOperationException("TileOp.arange is a compiler intrinsic.");
+    /**
+     * Creates a 1D-tile with sequence elements starting with zero with a specific dType.
+     * <p>
+     * <code>
+     * var tile = Tile.arange(4, DType.FLOAT); // [0.0f, 1.0f, 2.0f, 3.0f]
+     * </code>
+     * </p>
+     * <p>
+     *
+     * @param size Tile size
+     * @param dType dType
+     * @return {@link Tile}
+     */
+    public static Tile arange(final int size, CodeType dType) {
+        throw new UnsupportedOperationException("Tile.arange is a compiler intrinsic.");
     }
+
+    /**
+     * Creates a 1D-tile with sequence of elements starting with "start",
+     * in increments of 1 (step set to one).
+     * <p>
+     * <code>
+     * var tile = Tile.arange(4, DType.INT, 2); // [2, 3, 4, 5]
+     * </code>
+     * </p>
+     *
+     * @param size tile size
+     * @param dType Type of the Tensor. Use the class {@link hat.DType} to obtain the type
+     * @param start start value
+     * @return {@link Tile}
+     */
+    public static Tile arange(final int size, CodeType dType, final int start) {
+        throw new UnsupportedOperationException("Tile.arange is a compiler intrinsic.");
+    }
+
 
     /**
      * Creates a 1D-tile with sequence of elements starting with "start",
      * in increments of "step".
      * <p>
      * <code>
-     * var tile = TileOp.arange(4, 2, 2); // [4, 6, 8, 10]
+     * var tile = Tile.arange(4, DType.INT, 2, 2); // [2, 4, 6, 8]
      * </code>
      * </p>
      *
-     * @param size
+     * @param size tile size
+     * @param dType Type of the Tensor. Use the class {@link hat.DType} to obtain the type
+     * @param start start value
+     * @param step step value
      * @return {@link Tile}
      */
-    public static Tile arange(final int size, final int start, final int step) {
-        throw new UnsupportedOperationException("TileOp.arange is a compiler intrinsic.");
+    public static Tile arange(final int size, CodeType dType, final int start, final int step) {
+        throw new UnsupportedOperationException("Tile.arange is a compiler intrinsic.");
     }
 
     /**
-     * Creates a 1D-tile with sequence of elements starting with "start",
-     * in increments of "step".
-     * <p>
-     * <code>
-     * var tile = TileOp.arange(4, 2, 2); // [4, 6, 8, 10]
-     * </code>
-     * </p>
+     * Arbitrary reordering of the axis of the input tensor according to the {@link DimMap} object.
      *
-     * @param size
+     * @param tile
+     * @param dimMap
+     *
+     * {@snippet :
+     *  // if inputTile is of shape:
+     *  // [0, 1, 2, 3,
+     *  // 4, 5, 6, 7]
+     *  // Then, after the following permute:
+     *  // 0, 4,
+     *  // 1, 5,
+     *  // 2, 6,
+     *  // 3, 7
+     *  var tile = Tile.permute(inputTile, TileContext.dimension(2, 0, 1));
+     * }
+     *
      * @return {@link Tile}
      */
-    public static Tile arange(final int size, final int start, final int step, CodeType codeType) {
-        throw new UnsupportedOperationException("TileOp.arange is a compiler intrinsic.");
-    }
-
-    public static Tile permute(Tile reshape, Shape shape) {
-        throw new UnsupportedOperationException("TileOp.permute is a compiler intrinsic.");
+    public static Tile permute(Tile tile, DimMap dimMap) {
+        throw new UnsupportedOperationException("Tile.permute is a compiler intrinsic.");
     }
 }

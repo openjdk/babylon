@@ -25,7 +25,7 @@
 package hat.dialect;
 
 import hat.codetypes.ConstantType;
-import hat.codetypes.TensorType;
+import hat.codetypes.TileType;
 import jdk.incubator.code.AbstractOp;
 import jdk.incubator.code.Block;
 import jdk.incubator.code.Body;
@@ -52,7 +52,8 @@ import java.util.Map;
  */
 public class TileOps {
 
-    private TileOps() {}
+    private TileOps() {
+    }
 
     public static ModuleOp module(List<CoreOp.FuncOp> list) {
         return new ModuleOp(List.copyOf(list));
@@ -74,16 +75,12 @@ public class TileOps {
         return new TileIndexOp(values);
     }
 
-    public static Op shape(Value index0) {
-        return new TileShapeOp(index0);
+    public static Op shape(Value... values) {
+        return new TileShapeOp(values);
     }
 
-    public static Op shape(Value index0, Value index1) {
-        return new TileShapeOp(index0, index1);
-    }
-
-    public static Op shape(Value index0, Value index1, Value index2) {
-        return new TileShapeOp(index0, index1, index2);
+    public static Op dim(Value... dims) {
+        return new TileDimOp(dims);
     }
 
     public static Op numTiles(CodeType typeResult, Value ptr, Value dimension, Value shape) {
@@ -102,12 +99,16 @@ public class TileOps {
         return new TileZerosOp(typeResult, tileShape);
     }
 
-    public static Op arange(CodeType typeResult, Value value) {
-        return new TileArangeOp(typeResult, value);
+    public static Op ones(CodeType typeResult, Value... tileShape) {
+        return new TileOnesOp(typeResult, tileShape);
     }
 
-    public static Op arange(CodeType typeResult, Value value, Value start, Value step) {
-        return new TileArangeOp(typeResult, value, start, step);
+    public static Op arange(CodeType typeResult, Value value) {
+        return new TileArangeOp(typeResult, JavaType.INT, value);
+    }
+
+    public static Op arange(CodeType typeResult, CodeType dType, Value... args) {
+        return new TileArangeOp(typeResult, dType, args);
     }
 
     public static Op toType(CodeType typeResult, Value tensor) {
@@ -116,6 +117,22 @@ public class TileOps {
 
     public static Op irange(CodeType resultType, Value startValue, Value endValue) {
         return new TileIrangeOp(resultType, startValue, endValue);
+    }
+
+    public static Op convert(CodeType resultType, Value tensor) {
+        return new TileConvOp(resultType, tensor);
+    }
+
+    public static Op gather(CodeType typeResult, Value ptrValueOffset) {
+        return new GatherOp(typeResult, ptrValueOffset);
+    }
+
+    public static Op scatter(Value ptrValue, Value tile) {
+        return new ScatterOp(ptrValue, tile);
+    }
+
+    public static Op offsetIndex(CodeType typeResult, Value ptrValue, Value indexTile) {
+        return new OffsetOp(typeResult, ptrValue, indexTile);
     }
 
     public abstract static class TOp extends AbstractOp implements ExternalizedOp.Externalizable {
@@ -163,6 +180,33 @@ public class TileOps {
 
         TileContextOp(CodeType resultType, List<? extends Value> operands) {
             super(resultType, operands);
+        }
+
+    }
+
+    public abstract static class TileCreateOp extends TileContextOp {
+
+        protected TileCreateOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        TileCreateOp(TOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        TileCreateOp(CodeType resultType, List<? extends Value> operands) {
+            super(resultType, operands);
+        }
+
+        public StringBuilder shapeToStringBuilder() {
+            StringBuilder builder = new StringBuilder();
+            if (resultType instanceof ConstantType constantType) {
+                Object v = constantType.value();
+                if (v instanceof TileType tensorType) {
+                    builder.append("shape: ").append(Arrays.toString(tensorType.shape().toArray()));
+                }
+            }
+            return builder;
         }
     }
 
@@ -300,7 +344,7 @@ public class TileOps {
         }
     }
 
-    public static class TileFullOp extends TileContextOp implements Precedence.Invoke{
+    public static class TileFullOp extends TileCreateOp implements Precedence.Invoke {
 
         protected TileFullOp(CodeType type, Value shapeValue, Value initValue) {
             super(type, List.of(shapeValue, initValue));
@@ -321,7 +365,7 @@ public class TileOps {
         }
     }
 
-    public static class TileZerosOp extends TileContextOp implements Precedence.Invoke {
+    public static class TileZerosOp extends TileCreateOp implements Precedence.Invoke {
 
         protected TileZerosOp(CodeType type, Value... shapes) {
             super(type, Arrays.stream(shapes).toList());
@@ -338,31 +382,45 @@ public class TileOps {
 
         @Override
         public Map<String, Object> externalize() {
-            StringBuilder builder = new StringBuilder();
-            if (resultType instanceof ConstantType constantType) {
-                Object v = constantType.value();
-                // NOTE: The values become the propagate shape, while the codeType represent the element type of
-                // the tensor operation (e.g., Tile).
-                if (v instanceof TensorType tensorType) {
-                    builder.append("shape: ").append(Arrays.toString(tensorType.shape().toArray()));
-                }
-            }
+            StringBuilder builder = shapeToStringBuilder();
             return Map.of("tile.zeros ", builder.toString());
         }
     }
 
-    public static class TileArangeOp extends TOp {
+    public static class TileOnesOp extends TileCreateOp implements Precedence.Invoke {
 
-        protected TileArangeOp(CodeType type, Value size) {
-            super(type, List.of(size));
+        protected TileOnesOp(CodeType type, Value... shapes) {
+            super(type, Arrays.stream(shapes).toList());
         }
 
-        protected TileArangeOp(CodeType type, Value size, Value start, Value step) {
-            super(type, List.of(size, start, step));
+        protected TileOnesOp(TileOnesOp that, CodeContext cc, CodeTransformer ot) {
+            super(that, cc);
+        }
+
+        @Override
+        public TileOnesOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
+            return new TileOnesOp(this, codeContext, codeTransformer);
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            StringBuilder builder = shapeToStringBuilder();
+            return Map.of("tile.ones ", builder.toString());
+        }
+    }
+
+    public static class TileArangeOp extends TileCreateOp implements Precedence.Invoke {
+
+        private final CodeType dType;
+
+        protected TileArangeOp(CodeType type, CodeType dtype, Value... args) {
+            super(type, List.of(args));
+            this.dType = dtype;
         }
 
         protected TileArangeOp(TileArangeOp that, CodeContext cc, CodeTransformer ot) {
             super(that, cc);
+            this.dType = that.dType;
         }
 
         @Override
@@ -372,7 +430,11 @@ public class TileOps {
 
         @Override
         public Map<String, Object> externalize() {
-            return Map.of("tile.arange ", operands().get(0));
+            return Map.of("tile.arange ", operands().getFirst());
+        }
+
+        public CodeType dType() {
+            return dType;
         }
     }
 
@@ -394,6 +456,27 @@ public class TileOps {
         @Override
         public Map<String, Object> externalize() {
             return Map.of("tile.irange ", operands().getFirst());
+        }
+    }
+
+    public static class TileConvOp extends TileContextOp implements Precedence.Invoke {
+
+        protected TileConvOp(CodeType type, Value tensor) {
+            super(type, List.of(tensor));
+        }
+
+        protected TileConvOp(TileConvOp that, CodeContext cc, CodeTransformer ot) {
+            super(that, cc);
+        }
+
+        @Override
+        public TileConvOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
+            return new TileConvOp(this, codeContext, codeTransformer);
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("tile.conv ", operands().getFirst());
         }
     }
 
@@ -444,6 +527,35 @@ public class TileOps {
         @Override
         public Map<String, Object> externalize() {
             return Map.of("tile.shape ", dimension);
+        }
+    }
+
+    public static class TileDimOp extends TOp {
+
+        final int dimension;
+
+        protected TileDimOp(Value... values) {
+            super(JavaType.INT, Arrays.stream(values).toList());
+            this.dimension = values.length;
+        }
+
+        protected TileDimOp(TileDimOp that, CodeContext cc, CodeTransformer ot) {
+            super(that, cc);
+            this.dimension = that.dimension;
+        }
+
+        @Override
+        public TileDimOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
+            return new TileDimOp(this, codeContext, codeTransformer);
+        }
+
+        public int dimension() {
+            return dimension;
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("tile.dimMap ", dimension);
         }
     }
 
@@ -545,7 +657,7 @@ public class TileOps {
                 Object v = constantType.value();
                 // NOTE: The values become the propagate shape, while the codeType represent the element type of
                 // the tensor operation (e.g., Tile).
-                if (v instanceof TensorType tensorType) {
+                if (v instanceof TileType tensorType) {
                     builder.append("shape: ").append(Arrays.toString(tensorType.shape().toArray()));
                 }
             }
@@ -557,6 +669,71 @@ public class TileOps {
             return dims;
         }
     }
+
+    public static class GatherOp extends TileContextOp implements Precedence.LoadOrConv {
+
+
+        GatherOp(GatherOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public GatherOp transform(CodeContext cc, CodeTransformer ot) {
+            return new GatherOp(this, cc);
+        }
+
+        GatherOp(CodeType tensorType, Value ptr) {
+            super(tensorType, List.of(ptr));
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("tile.gather  ", resultType + " -- ");
+        }
+    }
+
+    public static class OffsetOp extends TileContextOp implements Precedence.LoadOrConv {
+
+        OffsetOp(OffsetOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public OffsetOp transform(CodeContext cc, CodeTransformer ot) {
+            return new OffsetOp(this, cc);
+        }
+
+        OffsetOp(CodeType tensorType, Value ptr, Value index) {
+            super(tensorType, List.of(ptr, index));
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("tile.offset  ", resultType + " -- ");
+        }
+    }
+
+    public static class ScatterOp extends TOp {
+
+        ScatterOp(ScatterOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public ScatterOp transform(CodeContext cc, CodeTransformer ot) {
+            return new ScatterOp(this, cc);
+        }
+
+        ScatterOp(Value ptr, Value tile) {
+            super(JavaType.VOID, List.of(ptr, tile));
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("tile.scatter  ", resultType + " -- ");
+        }
+    }
+
 
     static Object getDefaultAttributeValue(ExternalizedOp def, String attributeName) {
         var attr = def.attributes();

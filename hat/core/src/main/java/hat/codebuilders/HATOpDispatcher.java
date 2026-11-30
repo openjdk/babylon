@@ -77,6 +77,24 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T tileIrangeOp(TileOps.TileIrangeOp tileIrangeOp);
 
+    T reshapeOp(ArithMathOps.ReshapeOp reshapeOp);
+
+    T permuteOp(ArithMathOps.PermuteOp permuteOp);
+
+    T tileDimOp(TileOps.TileDimOp tileDimOp);
+
+    T tileArangeOp(TileOps.TileArangeOp tileArangeOp);
+
+    T tileConvOp(TileOps.TileConvOp tileConvOp);
+
+    T tileOnesOp(TileOps.TileOnesOp tileOnesOp);
+
+    T tileGatherOp(TileOps.GatherOp gatherOp);
+
+    T tileScatterOp(TileOps.ScatterOp scatterOp);
+
+    T tileOffsetOp(TileOps.OffsetOp offsetOp);
+
     @Override
     default T recurse(Op op) {
         if (op instanceof HATOp hatOp) {
@@ -94,6 +112,8 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case ArithMathOps.MMAOp  tileMMAOp -> tileMMAOp(tileMMAOp);
                 case ArithMathOps.CDivOp cDivOp -> cDivOp(cDivOp);
                 case ArithMathOps.MinOp minOp -> minOp(minOp);
+                case ArithMathOps.ReshapeOp reshapeOp -> reshapeOp(reshapeOp);
+                case ArithMathOps.PermuteOp permuteOp -> permuteOp(permuteOp);
                 default -> throw new IllegalStateException("handle nesting of Tile AritmeticMath op " + op);
             }
         } else if (op instanceof TileOps.TOp tileOps) {
@@ -107,7 +127,14 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case TileOps.TileSumOp tileSumOp -> tileSumOp(tileSumOp);
                 case TileOps.TileIndexOp tileIndexOp -> tileIndexOp(tileIndexOp);
                 case TileOps.TileZerosOp tileZerosOp -> tileZerosOp(tileZerosOp);
+                case TileOps.TileOnesOp tileOnesOp -> tileOnesOp(tileOnesOp);
                 case TileOps.TileIrangeOp tileIrangeOp -> tileIrangeOp(tileIrangeOp);
+                case TileOps.TileDimOp tileDimOp -> tileDimOp(tileDimOp);
+                case TileOps.TileArangeOp tileArangeOp -> tileArangeOp(tileArangeOp);
+                case TileOps.TileConvOp tileConvOp -> tileConvOp(tileConvOp);
+                case TileOps.GatherOp gatherOp -> tileGatherOp(gatherOp);
+                case TileOps.ScatterOp scatterOp -> tileScatterOp(scatterOp);
+                case TileOps.OffsetOp offsetOp -> tileOffsetOp(offsetOp);
                 default -> throw new IllegalStateException("handle nesting of Tile TileOps.TOp " + op);
             }
         } else {

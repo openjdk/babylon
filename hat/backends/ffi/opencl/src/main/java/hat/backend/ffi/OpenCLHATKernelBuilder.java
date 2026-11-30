@@ -27,7 +27,7 @@ package hat.backend.ffi;
 import hat.buffer.F16Array;
 import hat.callgraph.KernelCallGraph;
 import hat.codebuilders.C99HATKernelBuilder;
-import hat.codetypes.TensorType;
+import hat.codetypes.TileType;
 import hat.dialect.ArithMathOps;
 import hat.dialect.BinaryOpEnum;
 import hat.dialect.TileOps;
@@ -118,7 +118,7 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     }
 
     @Override
-    protected OpenCLHATKernelBuilder tileDeviceKernelDeclaration(TensorType tensorType) {
+    protected OpenCLHATKernelBuilder tileDeviceKernelDeclaration(TileType tensorType) {
         throw new UnsupportedOperationException("Not supported yet.");
     }
 
@@ -1083,5 +1083,50 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     @Override
     public OpenCLHATKernelBuilder tileIrangeOp(TileOps.TileIrangeOp tileIrangeOp) {
         throw new UnsupportedOperationException("Tile Irange Operation is not supported yet.");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder reshapeOp(ArithMathOps.ReshapeOp reshapeOp) {
+        throw new  UnsupportedOperationException("Reshape Operation is not supported yet.");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder permuteOp(ArithMathOps.PermuteOp permuteOp) {
+        throw new UnsupportedOperationException("Permute Operation is not supported yet.");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileDimOp(TileOps.TileDimOp tileDimOp) {
+        throw new UnsupportedOperationException("Tile Dimension Operation is not supported yet.");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileArangeOp(TileOps.TileArangeOp tileArangeOp) {
+        throw new UnsupportedOperationException("Tile Arange Op is not supported yet.");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileConvOp(TileOps.TileConvOp tileConvOp) {
+        throw new UnsupportedOperationException("Tile ConvOp Operation not supported yet.");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileOnesOp(TileOps.TileOnesOp tileOnesOp) {
+        throw new UnsupportedOperationException("Tile OnesOp is not supported yet");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileGatherOp(TileOps.GatherOp gatherOp) {
+        throw new UnsupportedOperationException("Tile Gather is not supported yet");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileScatterOp(TileOps.ScatterOp scatterOp) {
+        throw new UnsupportedOperationException("Tile Scatter is not supported yet");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileOffsetOp(TileOps.OffsetOp offsetOp) {
+        throw new UnsupportedOperationException("Tile OffsetOp not supported yet");
     }
 }

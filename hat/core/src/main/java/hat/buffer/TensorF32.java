@@ -25,7 +25,6 @@
 package hat.buffer;
 
 import optkl.ifacemapper.BoundSchema;
-import optkl.ifacemapper.Buffer;
 import optkl.ifacemapper.MappableIface;
 import optkl.ifacemapper.Schema;
 import optkl.util.carriers.ArenaAndLookupCarrier;
@@ -35,7 +34,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-public interface TensorF32 extends Buffer {
+public interface TensorF32 extends Tensor {
 
     int m();
     float array(long idx);

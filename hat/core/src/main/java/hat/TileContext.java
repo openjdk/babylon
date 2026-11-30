@@ -24,12 +24,10 @@
  */
 package hat;
 
-import hat.buffer.Tensor2DF16;
-import hat.buffer.Tensor2DF32;
-import hat.buffer.TensorF32;
+import hat.buffer.Tensor;
 import hat.types.Tile;
 
-import java.util.stream.IntStream;
+import java.util.Arrays;
 
 /**
  * Interface to provide an execution-context and memory operations for the
@@ -98,114 +96,107 @@ public interface TileContext {
     }
 
     /**
-     * Loads one dimensional tile from a single precision tensor {@link TensorF32}.
+     * Loads an n-dimensional tile from an input tensor in global memory..
      *
-     * @param buffer: tensor from which to load the tile
+     * @param buffer: tensor from which to load the tile from.
      * @param pid: index of the tile within the input tensor
      * @param tileSize: indicates the number of elements in the tile.
      *                For better performance, use a multiple of 16.
      * @return the loaded {@link Tile}
      * @throws UnsupportedOperationException if the method is invoked as ordinary Java code
      */
-    static Tile load(TensorF32 buffer, int pid, int tileSize) {
+    static Tile load(Tensor buffer, int pid, int tileSize) {
         throw  new UnsupportedOperationException("TileContext.load() is a compiler intrinsic.");
     }
 
     /**
-     * Loads a tile from a two-dimensional single precision tensor {@link TensorF32}.
+     * Loads an n-dimensional tile from an input tensor in global memory.
      *
-     * @param buffer: tensor from which to load the tile
-     * @param tileIndex2D: the two-dimension coordinates of the tile
-     * @param tileSize: indicates the shape (size for each dimension) of the tile to load.
+     * @param buffer: tensor from which to load the tile from.
+     * @param tileIndex: the coordinates of the tile to load
+     * @param shape: indicates the shape (size for each dimension) of the tile to load.
      *                For better performance, use a multiple of 16 for each dimension.
      * @return the loaded {@link Tile}
      * @throws UnsupportedOperationException if the method is invoked as ordinary Java code
      */
-    static Tile load(Tensor2DF32 buffer, TileIndex2D tileIndex2D, Shape tileSize) {
+    static Tile load(Tensor buffer, TileIndex tileIndex, Shape shape) {
         throw  new UnsupportedOperationException("TileContext.load() is a compiler intrinsic.");
     }
 
     /**
-     * Loads a tile from a two-dimensional single precision tensor {@link hat.buffer.TensorF16}.
-     *
-     * @param buffer: tensor from which to load the tile
-     * @param tileIndex2D: the two-dimension coordinates of the tile
-     * @param tileSize: indicates the shape (size for each dimension) of the tile to load.
-     *                For better performance, use a multiple of 16 for each dimension.
-     * @return the loaded {@link Tile}
-     * @throws UnsupportedOperationException if the method is invoked as ordinary Java code
-     */
-    static Tile load(Tensor2DF16 buffer, TileIndex2D tileIndex2D, Shape tileSize) {
-        throw new UnsupportedOperationException("TileContext.load() is a compiler intrinsic.");
-    }
-
-    /**
-     * Stores a tile in single-precision (float) into a single precision tensor.
+     * Stores a tile into a Tensor in global memory.
      *
      * @param buffer the destination tensor.
      * @param pid the thread-block id
      * @param result the resulting tile to store.
      * @throws UnsupportedOperationException if the method is invoked as ordinary Java code
      */
-    static void store(TensorF32 buffer, int pid, Tile result) {
+    static void store(Tensor buffer, int pid, Tile result) {
         throw  new UnsupportedOperationException("TileContext.store() is a compiler intrinsic.");
     }
 
     /**
-     * Stores a two-dimensional in single precision (float) into a two-dimensional tensor.
+     * Stores a tile into a Tensor in global memory.
      *
      * @param buffer the destination tensor
-     * @param tileIndex the two-dimensional thread-block index in which store the tile
+     * @param tileIndex the n-dimensional thread-block index in which store the tile
      * @param result the tile to store
      * @throws UnsupportedOperationException if the method is invoked as ordinary Java code
      */
-    static void store(Tensor2DF32 buffer, TileIndex2D tileIndex, Tile result) {
+    static void store(Tensor buffer, TileIndex tileIndex, Tile result) {
         throw  new UnsupportedOperationException("TileContext.store() is a compiler intrinsic.");
     }
 
+
     /**
-     * Creates a two-dimensional thread-index.
+     * Provide a list of indexes to be used to load/store tiles.
      *
-     * @param bidx the thread-block index for the first dimension.
-     * @param bidy the thread-block index for the second dimension.
-     * @return result two-dimension thread-block index.
+     * @param index list of indexes
+     * @return {@link TileIndex}
+     */
+    static TileIndex index(int...index) {
+        return new TileIndex(Arrays.stream(index).boxed().toList());
+    }
+
+    /**
+     * Creates a n-dimensional tile shape.
+     *
+     * @return {@link Shape}
+     */
+    static Shape shape(int ... shape) {
+        return new Shape(Arrays.stream(shape).boxed().toList());
+    }
+
+    /**
+     * List of indices of a tile to be used in operations such as
+     * {@link Tile#permute(Tile, DimMap)}
+     *
+     * @param dimMap
+     * @return {@link DimMap}
+     */
+    static DimMap dimMap(int ... dimMap) {
+        return new DimMap(Arrays.stream(dimMap).boxed().toList());
+    }
+
+    /**
+     * Loads a tile from an input tensor specified by the tile indices.
+     * @param tensorBuffer input tensor (from global memory)
+     * @param indices tile that represents the indices to load
+     * @return {@link Tile}
      * @throws UnsupportedOperationException if the method is invoked as ordinary Java code
      */
-    static TileIndex2D index(int bidx, int bidy) {
-        return new TileIndex2D(bidx, bidy);
+    static Tile gather(Tensor tensorBuffer, Tile indices) {
+        throw new UnsupportedOperationException("TileContext.gather() is a compiler intrinsic.");
     }
 
     /**
-     * Creates a one-dimensional tile shape.
-     *
-     * @param tm the extent of the first dimension
-     * @return the shape {@code (tm, 1, 1)}
+     * Stores a tile value into a tensor (global memory) specific by a tile index.
+     * @param tensorBuffer tensor in global memory
+     * @param indices indices represented by a Tile
+     * @param resultTile tile to store
+     * @throws UnsupportedOperationException if the method is invoked as ordinary Java code
      */
-    static Shape shape(int tm) {
-        return new Shape(tm, 1, 1);
+    static void scatter(Tensor tensorBuffer, Tile indices, Tile resultTile) {
+        throw new UnsupportedOperationException("TileContext.scatter() is a compiler intrinsic.");
     }
-
-    /**
-     * Creates a two-dimensional tile shape.
-     *
-     * @param tm the extent of the first dimension
-     * @param tn the extent of the second dimension
-     * @return the shape {@code (tm, tn, 1)}
-     */
-    static Shape shape(int tm, int tn) {
-        return new Shape(tm, tn, 1);
-    }
-
-    /**
-     * Creates a three-dimensional tile shape.
-     *
-     * @param tm the extent of the first dimension
-     * @param tn the extent of the second dimension
-     * @param tk the extent of the third dimension
-     * @return the shape {@code (tm, tn, tk)}
-     */
-    static Shape shape(int tm, int tn, int tk) {
-        return new Shape(tm, tn, tk);
-    }
-
 }
