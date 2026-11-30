@@ -44,7 +44,6 @@ import java.util.stream.Stream;
  * @test
  * @modules jdk.incubator.code
  * @library lib
- * @enablePreview
  * @run junit TestSwitchExpressionOp
  * @run main Unreflect TestSwitchExpressionOp
  * @run junit TestSwitchExpressionOp
@@ -774,7 +773,7 @@ public class TestSwitchExpressionOp {
     }
 
     @Reflect
-    static String casePatternWithCaseConstant2(int i) {
+    static String casePatternWithCaseConstant2(Integer i) {
         return switch (i) {
             case 0 -> "zero";
             case Integer j when j > 0 -> "positive";
