@@ -21,17 +21,25 @@
  * questions.
  */
 
-import jdk.incubator.code.Reflect;
+import jdk.incubator.code.Block;
+import jdk.incubator.code.Body;
 import jdk.incubator.code.CodeTransformer;
+import jdk.incubator.code.CodeType;
 import jdk.incubator.code.Op;
-import jdk.incubator.code.dialect.core.CoreOp;
+import jdk.incubator.code.Reflect;
+import jdk.incubator.code.dialect.core.CoreType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+
+import static jdk.incubator.code.dialect.core.CoreOp.*;
+import static jdk.incubator.code.dialect.java.JavaOp.*;
+import static jdk.incubator.code.dialect.java.JavaType.*;
 
 /*
  * @test
@@ -53,10 +61,10 @@ public class TestPatterns2 {
     @Test
     void test() {
 
-        CoreOp.FuncOp f = getFuncOp("f");
+        FuncOp f = getFuncOp("f");
         System.out.println(f.toText());
 
-        CoreOp.FuncOp lf = f.transform(CodeTransformer.LOWERING_TRANSFORMER);
+        FuncOp lf = f.transform(CodeTransformer.LOWERING_TRANSFORMER);
         System.out.println(lf.toText());
 
         R[] args = {new R(1), new R(2d)};
@@ -65,7 +73,45 @@ public class TestPatterns2 {
         }
     }
 
-    static CoreOp.FuncOp getFuncOp(String name) {
+    private record LoweringCase(CodeType sourceType, CodeType targetType, boolean isAllowed) {}
+    static List<LoweringCase> loweringCases = List.of(
+            new LoweringCase(INT, INT, true),
+            new LoweringCase(INT, LONG, false),
+            new LoweringCase(INT, J_L_INTEGER, false),
+            new LoweringCase(J_L_OBJECT, J_L_STRING, true),
+            new LoweringCase(J_L_OBJECT, INT, false)
+    );
+
+    static FuncOp buildMatchOp(CodeType sourceType, CodeType targetType) {
+        return func("patternMatching", CoreType.functionType(BOOLEAN, sourceType))
+                .body(b -> {
+                    Block.Parameter v = b.parameters().getFirst();
+
+                    Body.Builder patternBody = Body.Builder.of(b.parentBody(), CoreType.functionType(Pattern.bindingType(targetType)));
+                    Op.Result typePattern = patternBody.entryBlock().add(typePattern(targetType, ""));
+                    patternBody.entryBlock().add(core_yield(typePattern));
+
+                    Body.Builder matchBody = Body.Builder.of(b.parentBody(), CoreType.functionType(VOID, targetType));
+                    matchBody.entryBlock().add(core_yield());
+
+                    Op.Result matchOp = b.add(match(v, patternBody, matchBody));
+                    b.add(return_(matchOp));
+                });
+    }
+
+    @Test
+    void testLoweringMatchOp() {
+        for (LoweringCase lc :loweringCases) {
+            FuncOp model = buildMatchOp(lc.sourceType, lc.targetType);
+            try {
+                model.transform(CodeTransformer.LOWERING_TRANSFORMER);
+            } catch (Exception e) {
+                Assertions.assertFalse(lc.isAllowed);
+            }
+        }
+    }
+
+    static FuncOp getFuncOp(String name) {
         Optional<Method> om = Stream.of(TestPatterns2.class.getDeclaredMethods())
                 .filter(m -> m.getName().equals(name))
                 .findFirst();
