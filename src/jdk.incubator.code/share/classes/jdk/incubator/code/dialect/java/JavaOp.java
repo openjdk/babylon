@@ -6301,14 +6301,9 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 CodeType s = target.type();
                 CodeType t = tpOp.targetType();
                 if (s instanceof PrimitiveType) {
-                    // must be identity and inside a record pattern
+                    // must be identity
                     if (!t.equals(s)) {
                         throw new UnsupportedOperationException("Primitive pattern are only allowed in identity form");
-                    }
-                    // verify we are inside a record pattern
-                    if (tpOp.result().uses().size() != 1 ||
-                            !(tpOp.result().uses().getFirst().op() instanceof RecordPatternOp)) {
-                        throw new UnsupportedOperationException("Primitive type pattern are only allowed inside a record pattern");
                     }
                 } else {
                     currentBlock = appendTypeTestOp(instanceOf(t, target), currentBlock, falseRef);
