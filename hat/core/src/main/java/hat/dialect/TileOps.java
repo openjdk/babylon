@@ -113,7 +113,7 @@ public class TileOps {
         return new TileArangeOp(typeResult, dType, args);
     }
 
-    public static Op toType(CodeType typeResult, Value tensor) {
+    public static Op asType(CodeType typeResult, Value tensor) {
         return new AsTypeOp(typeResult, tensor);
     }
 
@@ -462,7 +462,7 @@ public class TileOps {
         }
     }
 
-    public static class AsTypeOp extends TOp {
+    public static class AsTypeOp extends TileContextOp implements Precedence.Invoke {
         public static final String NAME = "tile.astType";
         protected AsTypeOp(CodeType type, Value size) {
             super(NAME, type, List.of(size));
