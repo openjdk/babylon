@@ -46,7 +46,6 @@ import java.util.stream.Stream;
  * @test
  * @modules jdk.incubator.code
  * @library lib
- * @enablePreview
  * @run junit TestSwitchExpressionOp
  * @run main Unreflect TestSwitchExpressionOp
  * @run junit TestSwitchExpressionOp
@@ -148,7 +147,6 @@ public class TestSwitchExpressionOp {
     static String casePatternWithCaseConstant(Integer a) {
         return switch (a) {
             case 42 -> "forty two";
-            // @@@ case int will not match, because of the way InstanceOfOp is interpreted
             case Integer i when i > 0 -> "positive int";
             case Integer i when i < 0 -> "negative int";
             default -> "zero";
@@ -829,7 +827,7 @@ public class TestSwitchExpressionOp {
     }
 
     @Reflect
-    static String casePatternWithCaseConstant2(int i) {
+    static String casePatternWithCaseConstant2(Integer i) {
         return switch (i) {
             case 0 -> "zero";
             case Integer j when j > 0 -> "positive";
