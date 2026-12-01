@@ -6328,7 +6328,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 if (s instanceof PrimitiveType) {
                     // must be identity
                     if (!t.equals(s)) {
-                        throw new UnsupportedOperationException("Primitive pattern are only allowed in identity form");
+                        throw new UnsupportedOperationException("Primitive patterns are only allowed in identity form");
                     }
                 } else {
                     if (t instanceof PrimitiveType) {
