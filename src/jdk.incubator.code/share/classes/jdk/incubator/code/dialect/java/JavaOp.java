@@ -6330,10 +6330,9 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                     if (!t.equals(s)) {
                         throw new UnsupportedOperationException("Primitive patterns are only allowed in identity form");
                     }
+                } else if (t instanceof PrimitiveType) {
+                    throw new UnsupportedOperationException("Non-primitive value can't be matched against a primitive type");
                 } else {
-                    if (t instanceof PrimitiveType) {
-                        throw new UnsupportedOperationException("Non-primitive value can't be matched against a primitive type");
-                    }
                     currentBlock = appendTypeTestOp(instanceOf(t, target), currentBlock, falseRef);
                     target = currentBlock.add(cast(t, target));
                 }
