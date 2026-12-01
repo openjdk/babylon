@@ -6333,6 +6333,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 } else if (t instanceof PrimitiveType) {
                     throw new UnsupportedOperationException("Non-primitive value can't be matched against a primitive type");
                 } else {
+                    // for s == t, we still need to do the instanceof check as the value of s might be null
                     currentBlock = appendTypeTestOp(instanceOf(t, target), currentBlock, falseRef);
                     target = currentBlock.add(cast(t, target));
                 }
