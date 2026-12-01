@@ -44,6 +44,9 @@ import static com.sun.tools.javac.code.Flags.VARARGS;
  * whose symbol is not yet available when Symtab is first constructed.
  */
 public class CodeReflectionSymbols {
+
+    protected static final Context.Key<CodeReflectionSymbols> codeReflectionSymbolsKey = new Context.Key<>();
+
     public final Type quotedType;
     public final Type codeReflectionType;
     public final Type opType;
@@ -53,10 +56,10 @@ public class CodeReflectionSymbols {
     public final MethodSymbol quotedExtractOp;
 
     static CodeReflectionSymbols instance(Context context) {
-        CodeReflectionSymbols symbols = context.get(CodeReflectionSymbols.class);
+        CodeReflectionSymbols symbols = context.get(codeReflectionSymbolsKey);
         if (symbols == null) {
             symbols = new CodeReflectionSymbols(context);
-            context.put(CodeReflectionSymbols.class, symbols);
+            context.put(codeReflectionSymbolsKey, symbols);
         }
         return symbols;
     }
