@@ -79,7 +79,8 @@ public class TestPatterns2 {
             new LoweringCase(INT, LONG, false),
             new LoweringCase(INT, J_L_INTEGER, false),
             new LoweringCase(J_L_OBJECT, J_L_STRING, true),
-            new LoweringCase(J_L_OBJECT, INT, false)
+            new LoweringCase(J_L_OBJECT, INT, false),
+            new LoweringCase(J_L_OBJECT, BYTE_ARRAY, true)
     );
 
     static FuncOp buildMatchOp(CodeType sourceType, CodeType targetType) {
