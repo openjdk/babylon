@@ -6348,9 +6348,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 return trueBlock;
             }
 
-
-
-
             static Block.Builder lowerMatchAllPattern(Block.Builder currentBlock) {
                 return currentBlock;
             }
