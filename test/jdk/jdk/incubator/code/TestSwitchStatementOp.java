@@ -40,7 +40,6 @@ import java.util.stream.Stream;
 /*
  * @test
  * @modules jdk.incubator.code
- * @enablePreview
  * @library lib
  * @run junit TestSwitchStatementOp
  * @run main Unreflect TestSwitchStatementOp
