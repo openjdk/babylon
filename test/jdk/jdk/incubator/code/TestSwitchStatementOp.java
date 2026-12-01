@@ -533,7 +533,6 @@ public class TestSwitchStatementOp {
         String r = "";
         switch (a) {
             case 42 -> r += "forty two";
-            // @@@ case int will not match, because of the way InstanceOfOp is interpreted
             case Integer i when i > 0 -> r += "positive int";
             case Integer i when i < 0 -> r += "negative int";
             default -> r += "zero";

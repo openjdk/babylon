@@ -147,7 +147,6 @@ public class TestSwitchExpressionOp {
     static String casePatternWithCaseConstant(Integer a) {
         return switch (a) {
             case 42 -> "forty two";
-            // @@@ case int will not match, because of the way InstanceOfOp is interpreted
             case Integer i when i > 0 -> "positive int";
             case Integer i when i < 0 -> "negative int";
             default -> "zero";
