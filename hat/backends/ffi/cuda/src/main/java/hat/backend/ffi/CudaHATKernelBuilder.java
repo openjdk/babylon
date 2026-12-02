@@ -1512,6 +1512,18 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return tileConvOp(elementType, _ -> recurseResultOrThrow(asTypeOp.operands().getFirst()));
     }
 
+    @Override
+    public CudaHATKernelBuilder tileNumBlockOp(TileOps.TileNumBlockOp tileNumBlockOp) {
+        tileContext().id("num_blocks").paren(_ -> {}).dot();
+        switch (tileNumBlockOp.dimension()) {
+            case 0 -> id("x");
+            case 1 -> id("y");
+            case 2 -> id("z");
+            default -> throw new IllegalStateException("Illegal BLOCK dimension");
+        }
+        return self();
+    }
+
     // CUDA Tile Constructs
     private CudaHATKernelBuilder tileContext() {
         return id("ct").colon().colon();

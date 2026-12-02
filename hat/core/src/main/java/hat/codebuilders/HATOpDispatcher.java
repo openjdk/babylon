@@ -43,6 +43,7 @@ import static hat.dialect.HATPtrOp.HATPtrLengthOp;
 import static hat.dialect.HATPtrOp.HATPtrLoadOp;
 import static hat.dialect.HATPtrOp.HATPtrStoreOp;
 import static hat.dialect.TileOps.AsTypeOp;
+import static hat.dialect.TileOps.TileNumBlockOp;
 import static hat.dialect.TileOps.GatherOp;
 import static hat.dialect.TileOps.LoadOp;
 import static hat.dialect.TileOps.OffsetOp;
@@ -126,6 +127,8 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T asTypeOp(AsTypeOp asTypeOp);
 
+    T tileNumBlockOp(TileNumBlockOp tileNumBlockOp);
+
     @Override
     default T recurse(Op op) {
         if (op instanceof HATOp hatOp) {
@@ -168,6 +171,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case OffsetOp offsetOp -> tileOffsetOp(offsetOp);
                 case TileIndicesOp indicesOp -> tileIndicesOp(indicesOp);
                 case AsTypeOp asTypeOp -> asTypeOp(asTypeOp);
+                case TileNumBlockOp tileNumBlockOp -> tileNumBlockOp(tileNumBlockOp);
                 default -> throw new IllegalStateException("handle nesting of Tile TileOps.TOp " + op);
             }
         } else {
