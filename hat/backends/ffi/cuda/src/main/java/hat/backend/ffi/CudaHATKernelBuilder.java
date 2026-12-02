@@ -1186,20 +1186,14 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     @Override
     public CudaHATKernelBuilder declareParam(FuncOpParams.Info param) {
         if (this.isTile) {
-            // inspect type of parameter
             CodeType type = param.parameter.type();
-            if (type instanceof TileType tt && !(tt.elementType() instanceof PtrType)) {
-                tileDeviceKernelDeclaration(tt);
-            } else {
-                type(type).sp();
-            }
-            if (!(type instanceof PrimitiveType)
-                    && !(type instanceof TileType)
-                    && !(type instanceof ConstantType)) {
-
-                restrict().sp();
-            }
-            return varName(param.varOp);
+            return either((type instanceof TileType tt && !(tt.elementType() instanceof PtrType)),
+                    _ -> tileDeviceKernelDeclaration((TileType) type),
+                    _ -> type(type).sp())
+                    .either(isCodetypeATileToPtr(type),
+                    _ ->restrict().sp(),
+                    _ -> self())
+                    .varName(param.varOp);
         }
         return type((JavaType) param.parameter.type()).sp().varName(param.varOp);
     }
@@ -1804,5 +1798,9 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
             recurseResultOrThrow(v);
         }
         ic();
+    }
+
+    private boolean isCodetypeATileToPtr(CodeType type) {
+        return type instanceof TileType tt && tt.elementType() instanceof PtrType;
     }
 }
