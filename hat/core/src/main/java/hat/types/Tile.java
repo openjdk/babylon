@@ -416,6 +416,7 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
 
     /**
      * Convert input a tile type into another type using the class {@link DType}.
+     * This applies a default rounding mode which is round to nearest with ties to even.
      *
      * @param dType dType
      * @return {@link Tile}
