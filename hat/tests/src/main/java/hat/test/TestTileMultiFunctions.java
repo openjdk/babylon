@@ -32,6 +32,7 @@ import hat.backend.Backend;
 import hat.buffer.TensorF16;
 import hat.buffer.TensorF32;
 import hat.test.annotation.HatTest;
+import hat.test.engine.TestUtils;
 import hat.test.exceptions.HATAsserts;
 import hat.types.Tile;
 import jdk.incubator.code.Reflect;
@@ -80,6 +81,8 @@ public class TestTileMultiFunctions {
     @HatTest
     public void test_hat_multi_function01() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32;
         TensorF32 inputA = TensorF32.create(accelerator, size);
@@ -143,6 +146,8 @@ public class TestTileMultiFunctions {
     @HatTest
     public void test_hat_multi_function02() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32;
         TensorF32 inputA = TensorF32.create(accelerator, size);
@@ -192,6 +197,8 @@ public class TestTileMultiFunctions {
     @HatTest
     public void test_hat_multi_function03() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32;
         TensorF16 inputA = TensorF16.create(accelerator, size);
