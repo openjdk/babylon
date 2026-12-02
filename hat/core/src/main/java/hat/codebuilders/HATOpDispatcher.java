@@ -24,19 +24,44 @@
  */
 package hat.codebuilders;
 
-import hat.dialect.ArithMathOps;
 import hat.dialect.HATOp;
-import hat.dialect.TileOps;
 import jdk.incubator.code.Op;
 import optkl.codebuilders.BabylonOpDispatcher;
 import optkl.codebuilders.ScopeAwareJavaOrC99StyleCodeBuilder;
 import optkl.codebuilders.ScopedCodeBuilderContext;
 
-import static hat.dialect.ArithMathOps.*;
+import static hat.dialect.ArithMathOps.AddOp;
+import static hat.dialect.ArithMathOps.ArithMathOp;
+import static hat.dialect.ArithMathOps.CDivOp;
+import static hat.dialect.ArithMathOps.ConstantOp;
+import static hat.dialect.ArithMathOps.MMAOp;
+import static hat.dialect.ArithMathOps.MinOp;
+import static hat.dialect.ArithMathOps.PermuteOp;
+import static hat.dialect.ArithMathOps.ReshapeOp;
+import static hat.dialect.ArithMathOps.TransposeOp;
 import static hat.dialect.HATPtrOp.HATPtrLengthOp;
 import static hat.dialect.HATPtrOp.HATPtrLoadOp;
 import static hat.dialect.HATPtrOp.HATPtrStoreOp;
-import static hat.dialect.TileOps.*;
+import static hat.dialect.TileOps.AsTypeOp;
+import static hat.dialect.TileOps.GatherOp;
+import static hat.dialect.TileOps.LoadOp;
+import static hat.dialect.TileOps.OffsetOp;
+import static hat.dialect.TileOps.ScatterOp;
+import static hat.dialect.TileOps.StoreOp;
+import static hat.dialect.TileOps.TOp;
+import static hat.dialect.TileOps.TileArangeOp;
+import static hat.dialect.TileOps.TileConvOp;
+import static hat.dialect.TileOps.TileDimMapOp;
+import static hat.dialect.TileOps.TileFullOp;
+import static hat.dialect.TileOps.TileIndexOp;
+import static hat.dialect.TileOps.TileIndicesOp;
+import static hat.dialect.TileOps.TileIrangeOp;
+import static hat.dialect.TileOps.TileNumOp;
+import static hat.dialect.TileOps.TileOnesOp;
+import static hat.dialect.TileOps.TilePidOp;
+import static hat.dialect.TileOps.TileShapeOp;
+import static hat.dialect.TileOps.TileSumOp;
+import static hat.dialect.TileOps.TileZerosOp;
 
 /* this should not be too C99 specific but can reference HAT ops.  */
 public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T>> extends BabylonOpDispatcher<T, ScopedCodeBuilderContext> {
