@@ -1509,6 +1509,15 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return recurseResultOrThrow(indicesOp.operands().getLast());
     }
 
+    @Override
+    public CudaHATKernelBuilder asTypeOp(TileOps.AsTypeOp asTypeOp) {
+        CodeType elementType = null;
+        if (asTypeOp.resultType() instanceof TileType tt) {
+            elementType = tt.elementType();
+        }
+        return tileConvOp(elementType, _ -> recurseResultOrThrow(asTypeOp.operands().getFirst()));
+    }
+
     // CUDA Tile Constructs
     private CudaHATKernelBuilder tileContext() {
         return id("ct").colon().colon();
@@ -1692,8 +1701,10 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
                 f32Type();
             } else if (elementType.equals(DType.DOUBLE)) {
                 f64Type();
+            } else if (elementType.equals(DType.FLOAT16)) {
+                half();
             } else {
-                throw new UnsupportedOperationException("dType not supported for the arange operation: ");
+                throw new UnsupportedOperationException("dType not supported for the conv. operation: " + elementType);
             }
         }).paren(_ -> accept(consumer));
     }

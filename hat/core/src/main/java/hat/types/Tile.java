@@ -413,4 +413,15 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
     public static Tile permute(Tile tile, DimMap dimMap) {
         throw new UnsupportedOperationException("Tile.permute is a compiler intrinsic.");
     }
+
+    /**
+     * Convert input a tile type into another type using the class {@link DType}.
+     * This applies a default rounding mode which is round to nearest with ties to even.
+     *
+     * @param dType dType
+     * @return {@link Tile}
+     */
+    public Tile asType(CodeType dType) {
+        throw new UnsupportedOperationException("Tile#toType is a compiler intrinsic.");
+    }
 }

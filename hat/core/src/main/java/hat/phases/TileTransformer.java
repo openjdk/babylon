@@ -62,6 +62,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -508,7 +509,7 @@ public class TileTransformer {
         public Value asType(CodeType typeResult, Op.Result result,
                             CodeType tensorType, Value tensor,
                             CodeType toType, Value toTypeValue) {
-            return block.add(TileOps.toType(typeResult, block.context().getValue(tensor)));
+            return block.add(TileOps.asType(typeResult, block.context().getValue(tensor)));
         }
 
         public Value zeros(CodeType typeResult, Op.Result result,
@@ -936,15 +937,24 @@ public class TileTransformer {
         return sb.toString();
     }
 
+    static boolean isMethodFromTileDialect(Method m, Op op) {
+        if (!Modifier.isStatic(m.getModifiers())) {
+            // is an instance method: number of params must match operands size + 1
+            return m.getParameterCount() == op.operands().size() + 1;
+        }
+        // static method checks
+        return m.isVarArgs() ? m.getParameterCount() <= op.operands().size() : m.getParameterCount() == op.operands().size();
+    }
+
     static CodeType checkWithTypeInterpreter(Op op, String name, Map<Value, CodeType> valueTypeMap) {
         final MethodHandle mh;
         try {
             Optional<Method> optionalMethod = Stream.of(TileTypeInterpreter.class.getDeclaredMethods())
                     .filter(m -> m.getName().equals(name))
-                    .filter(m -> m.isVarArgs() ? m.getParameterCount() <= op.operands().size() : m.getParameterCount() == op.operands().size())
+                    .filter(m -> isMethodFromTileDialect(m, op))
                     .findFirst();
             mh = MethodHandles.lookup().unreflect(optionalMethod.orElseThrow(() -> new NoSuchMethodException(name)));
-        } catch (ReflectiveOperationException e) {
+        } catch (ReflectiveOperationException e) {;
             throw new RuntimeException(e);
         }
 
@@ -1153,10 +1163,9 @@ public class TileTransformer {
             return tileConstructValidation(shape, dType);
         }
 
-        public static CodeType asType(CodeType tensor, CodeType toType) {
-            tensor = inferConstantType(tensor);
-            if (tensor instanceof TileType tensorType) {
-                return new TileType(toType, tensorType.shape());
+        public static CodeType asType(CodeType tile, CodeType toType) {
+            if (tile instanceof TileType tileType && toType instanceof ConstantType constantType) {
+                return new TileType(getCodeType(constantType.value()), tileType.shape());
             }
             throw new IllegalArgumentException("tensor must be a tensor type");
         }
@@ -1495,6 +1504,24 @@ public class TileTransformer {
                 }
             }
             return resultShape;
+        }
+
+        private static CodeType getCodeType(Object value) {
+            if (value.equals(DType.FLOAT16)) {
+                return DType.FLOAT16;
+            } else if (value.equals(DType.FLOAT)) {
+                return DType.FLOAT;
+            } else if (value.equals(DType.DOUBLE)) {
+                return DType.DOUBLE;
+            } else if (value.equals(DType.SHORT)) {
+                return DType.SHORT;
+            } else if (value.equals(DType.INT)) {
+                return DType.INT;
+            } else if (value.equals(DType.BOOLEAN)) {
+                return DType.BOOLEAN;
+            } else {
+                throw new UnsupportedOperationException("DTupe not supported");
+            }
         }
 
     }

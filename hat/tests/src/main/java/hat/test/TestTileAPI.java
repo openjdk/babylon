@@ -94,6 +94,13 @@ public class TestTileAPI {
         }
     }
 
+    private void initRandom(TensorF16 input) {
+        Random r = new Random(71);
+        for (int i = 0; i < input.m(); i++) {
+            input.array(i, Float.floatToFloat16(r.nextFloat()));
+        }
+    }
+
     @Reflect
     public static void vectorAddTile(TensorF32 inputA, TensorF32 inputB, TensorF32 output, final int tileSize) {
         final var pid = BIDX();
@@ -1392,6 +1399,66 @@ public class TestTileAPI {
         }
     }
 
+    @Reflect
+    public static void toTileKernel(Tensor a, Tensor b, int tileSize) {
+        // F32 -> F16 transformation
+        Tile result = load(a, BIDX(), tileSize).asType(DType.FLOAT16);
+        store(b, BIDX(), result);
+    }
 
+    @Reflect
+    public static void toTileKernel(ComputeContext computeContext, TensorF32 input, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(input.m(), tileSize), () -> toTileKernel(input, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_30() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int sizeM = 1024;
+        final int tileSize = 16;
+        TensorF32 a = TensorF32.create(accelerator, sizeM);
+        TensorF16 result = TensorF16.create(accelerator, sizeM);
+        initRandom(a);
+
+        accelerator.compute((@Reflect Compute)
+                computeContext -> toTileKernel(computeContext, a, result, tileSize));
+
+        for (int i = 0; i < a.m(); i++) {
+            // The output must be: result[i] = input[i]
+            HATAsserts.assertEquals(Float.floatToFloat16(a.array(i)), result.array(i));
+        }
+    }
+
+    // F16 -> F32
+    @Reflect
+    public static void toTileKernel2(Tensor a, Tensor b, int tileSize) {
+        final int bix = BIDX();
+        Tile tileA = load(a, bix, tileSize);
+        Tile result = tileA.asType(DType.FLOAT);
+        store(b, bix, result);
+    }
+
+    @Reflect
+    public static void toTileKernel2(ComputeContext computeContext, TensorF16 input, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(input.m(), tileSize), () -> toTileKernel2(input, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_31() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int sizeM = 1024;
+        final int tileSize = 16;
+        TensorF16 a = TensorF16.create(accelerator, sizeM);
+        TensorF32 result = TensorF32.create(accelerator, sizeM);
+        initRandom(a);
+
+        accelerator.compute((@Reflect Compute)
+                computeContext -> toTileKernel2(computeContext, a, result, tileSize));
+
+        for (int i = 0; i < a.m(); i++) {
+            // The output must be: result[i] = input[i]
+            HATAsserts.assertEquals(a.array(i), Float.floatToFloat16(result.array(i)));
+        }
+    }
 
 }
