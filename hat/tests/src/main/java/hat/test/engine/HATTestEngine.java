@@ -30,6 +30,7 @@ import hat.test.annotation.HatTest;
 import hat.test.exceptions.HATAssertionError;
 import hat.test.exceptions.HATExpectedFailureException;
 import hat.test.exceptions.HATExpectedPrecisionError;
+import hat.test.exceptions.HATTestBackendNotSupported;
 import hat.test.exceptions.HATTestException;
 
 import java.io.BufferedWriter;
@@ -102,6 +103,9 @@ public class HATTestEngine {
             } else if (e.getCause() instanceof HATExpectedPrecisionError expectedPrecisionError) {
                 HATTestFormatter.expectedToFail(builder, expectedPrecisionError.getMessage());
                 stats.incrementPrevisionError();
+            } else if (e.getCause() instanceof HATTestBackendNotSupported hatTestBackendNotSupported) {
+                HATTestFormatter.backendNotSupported(builder, hatTestBackendNotSupported.getMessage());
+                stats.incrementUnsupported();
             }  else {
                 e.getCause().printStackTrace();
                 HATTestFormatter.fail(builder);

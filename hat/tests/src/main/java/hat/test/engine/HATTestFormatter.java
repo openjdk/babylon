@@ -84,6 +84,16 @@ public class HATTestFormatter {
                 .append("\n");;
     }
 
+    public static void backendNotSupported(StringBuilder builder, String reason) {
+        builder.append(Colours.YELLOW)
+                .append("[FAIL][EXPECTED]")
+                .append(Colours.RED)
+                .append(" Reason: ")
+                .append(reason)
+                .append(Colours.RESET)
+                .append("\n");
+    }
+
     public static void illegal(StringBuilder builder) {
         builder.append(Colours.YELLOW)
                 .append("[illegal]")

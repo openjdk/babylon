@@ -36,6 +36,7 @@ import hat.buffer.Tensor2DF32;
 import hat.buffer.TensorF16;
 import hat.buffer.TensorF32;
 import hat.test.annotation.HatTest;
+import hat.test.engine.TestUtils;
 import hat.test.exceptions.HATAsserts;
 import hat.types.Tile;
 import jdk.incubator.code.Reflect;
@@ -121,6 +122,7 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_00() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1024;
         final int tileSize = 32;
         TensorF32 inputA = TensorF32.create(accelerator, size);
@@ -155,6 +157,7 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_01() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = Math.powExact(2, 16);
         final int tileSize = 64;
         TensorF32 inputA = TensorF32.create(accelerator, size);
@@ -247,6 +250,7 @@ public class TestTileAPI {
     public void test_hat_tile_02() {
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
 
         final int size = 1024;
 
@@ -305,6 +309,7 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_03() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
 
         final int size = Math.powExact(2, 12);
         final int tileSize = 64;
@@ -358,6 +363,7 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_04() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
 
         final int M = 1024;
         final int N = 512;
@@ -444,6 +450,7 @@ public class TestTileAPI {
     public void test_hat_tile_05() {
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
 
         final int size = 1024;
 
@@ -493,6 +500,7 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_06() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
 
         final int size = 1024;
         Tensor2DF32 matrixA = Tensor2DF32.create(accelerator, size, size);
@@ -544,6 +552,7 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_07() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
         // Testing square matrices
         final int size = 1024;
         Tensor2DF16 matrixA = Tensor2DF16.create(accelerator, size, size);
@@ -622,6 +631,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_09() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         // Testing square matrices
         final int size = 1024;
         Tensor2DF16 matrixA = Tensor2DF16.create(accelerator, size, size);
@@ -670,6 +681,7 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_10() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
 
         final int size = Math.powExact(2, 12);
         final int tileSize = 64;
@@ -721,6 +733,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_11() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32 / 4;
         TensorF32 inputA = TensorF32.create(accelerator, size);
@@ -780,6 +794,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_12() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         // We keep tileSize to 8 for simplification for the output checks
         final int tileSize = 8;
@@ -844,6 +860,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_13() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         // We keep tileSize to 8 for simplification for the output checks
         final int tileSize = 8;
@@ -878,6 +896,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_14() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32;
         TensorF32 result = TensorF32.create(accelerator, size);
@@ -905,6 +925,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_15() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32;
 
@@ -933,6 +955,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_16() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32;
 
@@ -962,6 +986,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_17() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 32;
 
@@ -991,6 +1017,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_18() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 8;
 
@@ -1019,6 +1047,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_19() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024 * 16;
         final int tileSize = 64;
 
@@ -1048,6 +1078,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_20() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 64;
 
@@ -1074,6 +1106,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_21() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024 * 16;
         final int tileSize = 64;
 
@@ -1104,6 +1138,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_22() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 64;
         Tensor2DF16 result = Tensor2DF16.create(accelerator, size, size);
@@ -1130,6 +1166,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_23() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 8;
         TensorF32 result = TensorF32.create(accelerator, size);
@@ -1155,7 +1193,10 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_24() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
+
         final int tileSize = 8;
         TensorF32 result = TensorF32.create(accelerator, size);
         accelerator.compute((@Reflect Compute) computeContext -> scalarSamples02(computeContext, result, tileSize));
@@ -1195,6 +1236,8 @@ public class TestTileAPI {
         // Check 1D gather/scatter operations.
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 8;
         TensorF32 tensorA = TensorF32.create(accelerator, size);
@@ -1251,6 +1294,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_26() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSizeM = 16;
         final int tileSizeN = 16;
@@ -1296,6 +1341,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_27() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 256;
         final int tileSize = 8;
         Tensor2DF32 a = Tensor2DF32.create(accelerator, size, size);
@@ -1323,6 +1370,8 @@ public class TestTileAPI {
         // Testing matrix transpose using 2D gather/scatters for non-square matrices
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int sizeM = 32;
         final int sizeN = 64;
         final int tileSizeM = 8;
@@ -1376,6 +1425,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_29() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int sizeM = 256;
         final int sizeN = 1024;
         final int tileSize = 8;
@@ -1417,6 +1468,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_30() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int sizeM = 1024;
         final int tileSize = 16;
         TensorF32 a = TensorF32.create(accelerator, sizeM);
@@ -1449,6 +1502,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_31() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int sizeM = 1024;
         final int tileSize = 16;
         TensorF16 a = TensorF16.create(accelerator, sizeM);
@@ -1481,6 +1536,8 @@ public class TestTileAPI {
     @HatTest
     public void test_hat_tile_32() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
         final int size = 1024;
         final int tileSize = 16;
         TensorF32 result = TensorF32.create(accelerator, size);
