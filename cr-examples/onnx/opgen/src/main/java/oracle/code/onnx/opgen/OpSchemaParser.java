@@ -25,7 +25,6 @@
 
 package oracle.code.onnx.opgen;
 
-import oracle.code.json.*;
 import oracle.code.onnx.OpSchema;
 
 import java.io.ByteArrayOutputStream;
@@ -36,12 +35,15 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Stream;
+import jdk.incubator.json.*;
 
 public class OpSchemaParser {
 
@@ -86,20 +88,26 @@ public class OpSchemaParser {
     @SuppressWarnings({"unchecked", "rawtypes"})
     static <T> T mapJsonValue(JsonValue v, Class<T> c, Type gt) {
         return switch (v) {
-            case JsonBoolean b when c == boolean.class -> (T) (Boolean) b.value();
+            case JsonBoolean b when c == boolean.class -> (T) (Boolean) b.asBoolean();
 
             case JsonNull _ when c == Object.class -> null;
 
-            case JsonString s when c.isEnum() -> (T) Enum.valueOf((Class<Enum>) c, s.value());
-            case JsonString s when c == String.class -> (T) s.value();
-            case JsonString s when c == Object.class -> (T) s.value();
+            case JsonString s when c.isEnum() -> (T) Enum.valueOf((Class<Enum>) c, s.asString());
+            case JsonString s when c == String.class -> (T) s.asString();
+            case JsonString s when c == Object.class -> (T) s.asString();
 
             // Coerce to int when int is declared
-            case JsonNumber n when c == int.class -> (T) (Integer) n.toNumber().intValue();
+            case JsonNumber n when c == int.class -> (T) (Integer) n.asInt();
             // Coerce to int when Object is declared and when integral JSON number
-            case JsonNumber n when n.toNumber() instanceof Long i && c == Object.class -> (T) (Integer) i.intValue();
             // Coerce to float when Object is declared and when real JSON number
-            case JsonNumber n when n.toNumber() instanceof Double d && c == Object.class -> (T) (Float) d.floatValue();
+            case JsonNumber n when c == Object.class -> {
+                BigDecimal bd = new BigDecimal(n.toString()).stripTrailingZeros();
+                if (bd.scale() <= 0) {
+                    yield (T) (Integer) bd.intValue();
+                } else {
+                    yield (T) (Float) bd.floatValue();
+                }
+            }
 
             case JsonArray a when c == List.class -> switch (gt) {
                 case ParameterizedType pt when pt.getActualTypeArguments()[0] instanceof Class<?> tc ->
@@ -119,17 +127,23 @@ public class OpSchemaParser {
     }
 
     static <T> List<T> mapJsonObjectAsIfJsonArray(JsonObject o, Class<T> ct) {
-        return o.members().values().stream().map(v -> mapJsonValue(v, ct, ct)).toList();
+        // @@@
+        // The prior JSON parser returned members as a hash map in an undefined but currently stable
+        // order, based on adding members in the document order. Preserve that order for now so as not to
+        // perturb argument lists.
+        HashMap<String, JsonValue> members = new HashMap<>();
+        o.asMap().forEach(members::put);
+        return members.values().stream().map(v -> mapJsonValue(v, ct, ct)).toList();
     }
 
     static <T> List<T> mapJsonArray(JsonArray a, Class<T> ct) {
-        return a.values().stream().map(v -> mapJsonValue(v, ct, ct)).toList();
+        return a.asList().stream().map(v -> mapJsonValue(v, ct, ct)).toList();
     }
 
     static <T extends Record> T mapJsonObject(JsonObject o, Class<T> r) {
         List<Object> rcInstances = new ArrayList<>();
         for (RecordComponent rc : r.getRecordComponents()) {
-            JsonValue jsonValue = o.members().get(rc.getName());
+            JsonValue jsonValue = o.asMap().get(rc.getName());
             if (jsonValue == null) {
                 throw new IllegalStateException();
             }

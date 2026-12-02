@@ -334,6 +334,7 @@ public class TileOps {
         public Map<String, Object> externalize() {
             return Map.of("dimension", dimension);
         }
+
     }
 
     public static class TileIndicesOp extends TOp {

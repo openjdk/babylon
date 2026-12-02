@@ -55,8 +55,7 @@ questions.
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.1.2</version>
                     <configuration>
-                        <argLine>--enable-preview --add-modules jdk.incubator.code
-                        </argLine>
+                        <argLine>--enable-preview --add-modules jdk.incubator.code,jdk.incubator.json</argLine>
                     </configuration>
                 </plugin>
             </plugins>
@@ -69,7 +68,7 @@ questions.
                 <configuration>
                     <compilerArgs>
                         <arg>--enable-preview</arg>
-                        <arg>--add-modules</arg><arg>jdk.incubator.code</arg>
+                        <arg>--add-modules</arg><arg>jdk.incubator.code,jdk.incubator.json</arg>
                     </compilerArgs>
                     <source>${maven.compiler.source}</source>
                     <target>${maven.compiler.target}</target>
