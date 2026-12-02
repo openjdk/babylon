@@ -1139,4 +1139,9 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     public OpenCLHATKernelBuilder asTypeOp(TileOps.AsTypeOp asTypeOp) {
         throw new UnsupportedOperationException("Tile AsTypeOp not supported yet");
     }
+
+    @Override
+    public OpenCLHATKernelBuilder tileNumBlockOp(TileOps.TileNumBlockOp tileNumBlockOp) {
+        throw new UnsupportedOperationException("Tile num blocks ops not suported");
+    }
 }

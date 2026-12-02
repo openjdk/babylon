@@ -98,6 +98,31 @@ public interface TileContext {
     }
 
     /**
+     * Returns the number of blocks for the first dimension
+     *
+     * @return int value
+     */
+    static int BLOCKSX() {
+        throw new UnsupportedOperationException("TileContext.BLOCKSX() is a compiler intrinsic.");
+    }
+
+    /**
+     * Returns the number of blocks for the second dimension
+     * @return int value
+     */
+    static int BLOCKSY() {
+        throw new UnsupportedOperationException("TileContext.BLOCKSY() is a compiler intrinsic.");
+    }
+
+    /**
+     * Returns the number of blocks for the third dimension
+     * @return int value
+     */
+    static int BLOCKSZ() {
+        throw new UnsupportedOperationException("TileContext.BLOCKSZ() is a compiler intrinsic.");
+    }
+
+    /**
      * Loads an n-dimensional tile from an input tensor in global memory..
      *
      * @param buffer: tensor from which to load the tile from.
@@ -227,4 +252,5 @@ public interface TileContext {
         }
         return new TileIndices(shapes);
     }
+
 }

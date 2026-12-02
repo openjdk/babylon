@@ -61,6 +61,10 @@ public class TileOps {
         return new TilePidOp(dimension);
     }
 
+    public static Op block(int dimension) {
+        return new TileNumBlockOp(dimension);
+    }
+
     public static Op load(CodeType type, Value ptr, Value dimension, Value shape, List<Integer> dims) {
         return new LoadOp(type, ptr, dimension, shape, dims);
     }
@@ -294,6 +298,46 @@ public class TileOps {
         @Override
         public TilePidOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
             return new TilePidOp(this, codeContext, codeTransformer);
+        }
+
+        public int dimension() {
+            return dimension;
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("dimension", dimension);
+        }
+
+    }
+
+    public static class TileNumBlockOp extends TOp implements Precedence.Invoke {
+        public static final String NAME = "tile.numBlock";
+        final int dimension;
+
+        public static TileNumBlockOp create(ExternalizedOp def) {
+            // Note: it seems we need to have a contract between the parameter name and the following attribute name
+            Object v = getDefaultAttributeValue(def, "dimension");
+            int dimension = switch (v) {
+                case Integer i -> i;
+                case null, default -> throw new IllegalArgumentException("Invalid dimension: " + v);
+            };
+            return new TileNumBlockOp(dimension);
+        }
+
+        protected TileNumBlockOp(int dimensions) {
+            super(NAME, JavaType.INT, List.of());
+            this.dimension = dimensions;
+        }
+
+        protected TileNumBlockOp(TileNumBlockOp that, CodeContext cc, CodeTransformer ot) {
+            super(that, cc);
+            this.dimension = that.dimension;
+        }
+
+        @Override
+        public TileNumBlockOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
+            return new TileNumBlockOp(this, codeContext, codeTransformer);
         }
 
         public int dimension() {

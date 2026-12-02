@@ -46,6 +46,9 @@ import java.util.Random;
 
 import static hat.TileContext.BIDX;
 import static hat.TileContext.BIDY;
+import static hat.TileContext.BLOCKSX;
+import static hat.TileContext.BLOCKSY;
+import static hat.TileContext.BLOCKSZ;
 import static hat.TileContext.dimMap;
 import static hat.TileContext.gather;
 import static hat.TileContext.index;
@@ -1461,4 +1464,31 @@ public class TestTileAPI {
         }
     }
 
+    @Reflect
+    public static void testNumBlocks(Tensor out, final int tileSize) {
+        final int x = BLOCKSX();
+        final int y = BLOCKSY();
+        final int z = BLOCKSZ();
+        Tile result = full(shape(tileSize), x + y + z);
+        store(out, BIDX(), result);
+    }
+
+    @Reflect
+    public static void testNumBlocks(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> testNumBlocks(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_32() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        final int size = 1024;
+        final int tileSize = 16;
+        TensorF32 result = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute)
+                computeContext -> testNumBlocks(computeContext, result, tileSize));
+        final float r = (float) size / tileSize;
+        for (int i = 0; i < result.m(); i++) {
+            HATAsserts.assertEquals(r + (1 + 1), result.array(i), 0.001f);
+        }
+    }
 }

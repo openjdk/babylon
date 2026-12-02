@@ -335,6 +335,18 @@ public class TileTransformer {
             return block.add(TileOps.bid(2));
         }
 
+        public Value BLOCKSX(CodeType type, Op.Result result) {
+            return block.add(TileOps.block(0));
+        }
+
+        public Value BLOCKSY(CodeType type, Op.Result result) {
+            return block.add(TileOps.block(1));
+        }
+
+        public Value BLOCKSZ(CodeType type, Op.Result result) {
+            return block.add(TileOps.block(2));
+        }
+
         public Value index(CodeType type, Op.Result result,
                            CodeType indexAType, Value indexA,
                            CodeType indexBType, Value indexB) {
@@ -970,7 +982,7 @@ public class TileTransformer {
         private TileTypeInterpreter() {
         }
 
-        // int bid(Constant int dimension)
+        // int BID{X|Y|Z}()
         public static CodeType BIDX() {
             return DType.INT;
         }
@@ -980,6 +992,19 @@ public class TileTransformer {
         }
 
         public static CodeType BIDZ() {
+            return DType.INT;
+        }
+
+        // int BLOCK{X|Y|Z}()
+        public static CodeType BLOCKSX() {
+            return DType.INT;
+        }
+
+        public static CodeType BLOCKSY() {
+            return DType.INT;
+        }
+
+        public static CodeType BLOCKSZ() {
             return DType.INT;
         }
 
