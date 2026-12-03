@@ -502,6 +502,14 @@ public class SwitchStatementTest {
                         var.store %3 %10;
                         yield;
                     }
+                    (%16 : java.type:"java.lang.String")java.type:"boolean" -> {
+                        %17 : java.type:"java.lang.String" = constant @null;
+                        %18 : java.type:"boolean" = eq %16 %17;
+                        yield %18;
+                    }
+                    ()java.type:"void" -> {
+                        java.switch.fallthrough;
+                    }
                     ()java.type:"boolean" -> {
                         %11 : java.type:"boolean" = constant @true;
                         yield %11;

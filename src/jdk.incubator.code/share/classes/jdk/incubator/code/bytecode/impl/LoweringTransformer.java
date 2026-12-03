@@ -175,11 +175,6 @@ public final class LoweringTransformer {
         if (!integralPrimitiveTypes.contains(selector.type()) && !integralReferenceTypes.contains(selector.type())) {
             return Optional.empty();
         }
-        if (swOp.handleNulls()) {
-            // a switch that has case null, default -> ... is not constant
-            // if the switch has case null -> ... it will be rejected by the below check
-            return Optional.empty();
-        }
         var labels = new ArrayList<Integer>();
         var targets = new ArrayList<Block>();
         for (int i = 0; i < swOp.bodies().size(); i += 2) {
@@ -203,12 +198,10 @@ public final class LoweringTransformer {
         List<Integer> labels = new ArrayList<>();
         // we can yield a list
         switch (r.op()) {
-            case JavaOp.EqOp eqOp -> {
-                if (eqOp.operands().getLast() instanceof Op.Result labelResult
-                        && labelResult.op() instanceof CoreOp.ConstantOp constant) {
+            case JavaOp.EqOp eqOp when eqOp.operands().getLast() instanceof Op.Result labelResult &&
+                    labelResult.op() instanceof CoreOp.ConstantOp constant -> {
                     Integer value = toInteger(constant.value());
                     if (value != null) labels.add(value);
-                }
             }
             case JavaOp.ConditionalOrOp cor -> {
                 for (Body corb : cor.bodies()) {
@@ -234,8 +227,7 @@ public final class LoweringTransformer {
             case Short s -> Integer.valueOf(s);
             case Character c -> Integer.valueOf(c);
             case Integer i -> i;
-            // @@@ should not reach here
-            default -> throw new IllegalArgumentException("Object of type " + o.getClass().getName() + " can't be cast to Integer");
+            case null, default -> null;
         };
     }
 }

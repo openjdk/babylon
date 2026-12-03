@@ -587,13 +587,21 @@ public class SwitchExpressionTest2 {
                         %7 : java.type:"java.lang.String" = constant @"alphabet";
                         yield %7;
                     }
-                    ()java.type:"boolean" -> {
-                        %8 : java.type:"boolean" = constant @true;
-                        yield %8;
+                    (%8 : java.type:"java.lang.String")java.type:"boolean" -> {
+                        %9  : java.type:"java.lang.String" = constant @null;
+                        %10 : java.type:"boolean" = eq %8 %9;
+                        yield %10;
                     }
                     ()java.type:"java.lang.String" -> {
-                        %9 : java.type:"java.lang.String" = constant @"null or default";
-                        yield %9;
+                        java.switch.fallthrough;
+                    }
+                    ()java.type:"boolean" -> {
+                        %11 : java.type:"boolean" = constant @true;
+                        yield %11;
+                    }
+                    ()java.type:"java.lang.String" -> {
+                        %12 : java.type:"java.lang.String" = constant @"null or default";
+                        yield %12;
                     };
                 return %3;
             };
