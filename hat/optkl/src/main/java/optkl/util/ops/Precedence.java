@@ -45,6 +45,18 @@ public interface Precedence {
     interface Store extends Precedence {
     }
 
+    interface And extends Precedence {
+
+    }
+
+    interface Or extends Precedence {
+
+    }
+
+    interface Relational extends Precedence {
+
+    }
+
     static boolean needsParenthesis(Op parent, Op child) {
         return precedenceOf(parent) <= precedenceOf(child);
     }
@@ -78,15 +90,18 @@ public interface Precedence {
             case JavaOp.AshrOp _,
                  JavaOp.LshlOp _,
                  JavaOp.LshrOp _ -> 4; // 4 = << >>
-            case JavaOp.LtOp _,
+            case Relational _,  // <
+                 JavaOp.LtOp _,
                  JavaOp.GtOp _,
                  JavaOp.LeOp _,
                  JavaOp.GeOp _ -> 5; //  < <= > >=
             case JavaOp.EqOp _,
                  JavaOp.NeqOp _ -> 6;  // == !=
-            case JavaOp.AndOp _ -> 7; //  &
+            case Precedence.And _, // &
+                 JavaOp.AndOp _ -> 7; //  &
             case JavaOp.XorOp _ -> 8; // ^
-            case JavaOp.OrOp _ -> 9; // |
+            case Precedence.Or _,
+                 JavaOp.OrOp _ -> 9; // |
             case JavaOp.ConditionalAndOp _ -> 10;//&&
             case JavaOp.ConditionalOrOp _ -> 11;// ||
             case JavaOp.ConditionalExpressionOp _ -> 12;// ()?:

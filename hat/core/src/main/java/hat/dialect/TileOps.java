@@ -133,8 +133,16 @@ public class TileOps {
         return new GatherOp(typeResult, ptrValueOffset);
     }
 
+    public static Op gather(CodeType typeResult, Value ptrValueOffset, Value mask, Value padding) {
+        return new GatherOp(typeResult, ptrValueOffset, mask, padding);
+    }
+
     public static Op scatter(Value ptrValue, Value tile) {
         return new ScatterOp(ptrValue, tile);
+    }
+
+    public static Op scatter(Value ptrValue, Value tile, Value mask) {
+        return new ScatterOp(ptrValue, tile, mask);
     }
 
     public static Op offsetIndex(CodeType typeResult, Value ptrValue, Value indexTile) {
@@ -658,8 +666,11 @@ public class TileOps {
     public static class GatherOp extends TileContextOp implements Precedence.LoadOrConv {
         public static final String NAME = "tile.gather";
 
+        private final boolean withMask;
+
         GatherOp(GatherOp that, CodeContext cc) {
             super(that, cc);
+            this.withMask = that.withMask;
         }
 
         @Override
@@ -669,6 +680,21 @@ public class TileOps {
 
         GatherOp(CodeType tensorType, Value ptr) {
             super(NAME, tensorType, List.of(ptr));
+            this.withMask = false;
+        }
+
+        GatherOp(CodeType tensorType, Value ptr, Value mask, Value padding) {
+            super(NAME, tensorType, List.of(ptr, mask, padding));
+            this.withMask = true;
+        }
+
+        public boolean withMask() {
+            return withMask;
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("withMask", withMask);
         }
     }
 
@@ -691,9 +717,11 @@ public class TileOps {
 
     public static class ScatterOp extends TOp {
         public static final String NAME = "tile.scatter";
+        private final boolean withMask;
 
         ScatterOp(ScatterOp that, CodeContext cc) {
             super(that, cc);
+            this.withMask = that.withMask;
         }
 
         @Override
@@ -703,6 +731,21 @@ public class TileOps {
 
         ScatterOp(Value ptr, Value tile) {
             super(NAME, JavaType.VOID, List.of(ptr, tile));
+            this.withMask = false;
+        }
+
+        ScatterOp(Value ptr, Value tile, Value mask) {
+            super(NAME, JavaType.VOID, List.of(ptr, tile, mask));
+            this.withMask = true;
+        }
+
+        public boolean withMask() {
+            return this.withMask;
+        }
+
+        @Override
+        public Map<String, Object> externalize() {
+            return Map.of("withMask", withMask);
         }
     }
 

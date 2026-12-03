@@ -231,6 +231,14 @@ public interface TileContext {
         throw new UnsupportedOperationException("TileContext.gather() is a compiler intrinsic.");
     }
 
+    static Tile gather(Tensor tensorBuffer, Tile indices, Tile mask, float paddingValue) {
+        throw new UnsupportedOperationException("TileContext.gather() is a compiler intrinsic.");
+    }
+
+    static Tile gather(Tensor tensorBuffer, TileIndices indices, Tile mask, float paddingValue) {
+        throw new UnsupportedOperationException("TileContext.gather() is a compiler intrinsic.");
+    }
+
     /**
      * Stores a tile value into a tensor (global memory) specific by a tile index.
      * @param tensorBuffer tensor in global memory
@@ -243,6 +251,14 @@ public interface TileContext {
     }
 
     static void scatter(Tensor tensorBuffer, TileIndices indices, Tile resultTile) {
+        throw new UnsupportedOperationException("TileContext.scatter() is a compiler intrinsic.");
+    }
+
+    static void scatter(Tensor tensorBuffer, Tile indices, Tile resultTile, Tile mask) {
+        throw new UnsupportedOperationException("TileContext.scatter() is a compiler intrinsic.");
+    }
+
+    static void scatter(Tensor tensorBuffer, TileIndices indices, Tile resultTile, Tile mask) {
         throw new UnsupportedOperationException("TileContext.scatter() is a compiler intrinsic.");
     }
 

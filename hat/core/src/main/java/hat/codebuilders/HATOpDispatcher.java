@@ -24,12 +24,14 @@
  */
 package hat.codebuilders;
 
+import hat.dialect.ArithMathOps;
 import hat.dialect.HATOp;
 import jdk.incubator.code.Op;
 import optkl.codebuilders.BabylonOpDispatcher;
 import optkl.codebuilders.ScopeAwareJavaOrC99StyleCodeBuilder;
 import optkl.codebuilders.ScopedCodeBuilderContext;
 
+import static hat.dialect.ArithMathOps.*;
 import static hat.dialect.ArithMathOps.AddOp;
 import static hat.dialect.ArithMathOps.ArithMathOp;
 import static hat.dialect.ArithMathOps.CDivOp;
@@ -129,6 +131,14 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T tileNumBlockOp(TileNumBlockOp tileNumBlockOp);
 
+    T lessThanOp(LessThanOp lessThanOp);
+
+    T greaterThanOp(GreaterThanOp greaterThanOp);
+
+    T andOp(AndOp andOp);
+
+    T orOp(OrOp orOp);
+
     @Override
     default T recurse(Op op) {
         if (op instanceof HATOp hatOp) {
@@ -148,6 +158,10 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case MinOp minOp -> minOp(minOp);
                 case ReshapeOp reshapeOp -> reshapeOp(reshapeOp);
                 case PermuteOp permuteOp -> permuteOp(permuteOp);
+                case LessThanOp lessThanOp -> lessThanOp(lessThanOp);
+                case GreaterThanOp greaterThanOp -> greaterThanOp(greaterThanOp);
+                case AndOp andOp -> andOp(andOp);
+                case OrOp orOp -> orOp(orOp);
                 default -> throw new IllegalStateException("handle nesting of Tile AritmeticMath op " + op);
             }
         } else if (op instanceof TOp tileOps) {
