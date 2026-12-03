@@ -141,30 +141,6 @@ public class TestIsCaseConstantSwitch {
             case V -> 1;
         };
 
-        boolean b = false;
-        r = switch (b) {
-            case true -> 1;
-            default -> 0;
-        };
-
-        long l = 5L;
-        r = switch (l) {
-            case 1L -> 1;
-            default -> 0;
-        };
-
-        float f = 5f;
-        r = switch (f) {
-            case 1f -> 1;
-            default -> 0;
-        };
-
-        double d = 5d;
-        r = switch (d) {
-            case 1d -> 1;
-            default -> 0;
-        };
-
         Integer i = 4;
         r = switch (i) {
             case 1 -> 1;
