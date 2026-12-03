@@ -500,7 +500,7 @@ public class SwitchExpressionTest2 {
             func @"caseConstantNullLabel" (%0 : java.type:"java.lang.String")java.type:"java.lang.String" -> {
                 %1 : Var<java.type:"java.lang.String"> = var %0 @"s";
                 %2 : java.type:"java.lang.String" = var.load %1;
-                %3 : java.type:"java.lang.String" = java.switch.expression %2 @switch.handle.nulls=true
+                %3 : java.type:"java.lang.String" = java.switch.expression %2
                     (%4 : java.type:"java.lang.String")java.type:"boolean" -> {
                         %5 : java.type:"java.lang.String" = constant @null;
                         %6 : java.type:"boolean" = eq %4 %5;
@@ -533,7 +533,7 @@ public class SwitchExpressionTest2 {
             func @"caseConstantNullLabel" (%0 : java.type:"java.lang.Integer")java.type:"int" -> {
                   %1 : Var<java.type:"java.lang.Integer"> = var %0 @"value";
                   %2 : java.type:"java.lang.Integer" = var.load %1;
-                  %3 : java.type:"int" = java.switch.expression %2 @switch.handle.nulls=true
+                  %3 : java.type:"int" = java.switch.expression %2
                       (%4 : java.type:"java.lang.Integer")java.type:"boolean" -> {
                           %5 : java.type:"java.lang.Integer" = constant @null;
                           %6 : java.type:"boolean" = eq %4 %5;
@@ -577,7 +577,7 @@ public class SwitchExpressionTest2 {
             func @"caseConstantNullAndDefault" (%0 : java.type:"java.lang.String")java.type:"java.lang.String" -> {
                 %1 : Var<java.type:"java.lang.String"> = var %0 @"s";
                 %2 : java.type:"java.lang.String" = var.load %1;
-                %3 : java.type:"java.lang.String" = java.switch.expression %2 @switch.handle.nulls=true
+                %3 : java.type:"java.lang.String" = java.switch.expression %2
                     (%4 : java.type:"java.lang.String")java.type:"boolean" -> {
                         %5 : java.type:"java.lang.String" = constant @"abc";
                         %6 : java.type:"boolean" = invoke %4 %5 @java.ref:"java.util.Objects::equals(java.lang.Object, java.lang.Object):boolean";
