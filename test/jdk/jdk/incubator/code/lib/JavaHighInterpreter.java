@@ -229,14 +229,13 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         return -1;
     }
 
-    static int findNullLabelIdx(JavaOp.SwitchOp swOp, int defLabelIdx) {
+    static int findNullLabelIdx(JavaOp.SwitchOp swOp) {
         for (int i = 0; i < swOp.bodies().size(); i += 2) {
             if (isNullLabel(swOp.bodies().get(i))) {
                 return i;
             }
         }
-        // case null can be merged with default
-        return swOp.handleNulls() ? defLabelIdx : -1;
+        return -1;
     }
 
     static final Set<Class<?>> PRIMITIVE_WRAPPERS = Set.of(Byte.class, Short.class,
@@ -285,28 +284,35 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         }
     }
 
+    private OpEffect executeAction(JavaOp.SwitchOp op, int actionIdx, Env e) {
+        while (actionIdx < op.bodies().size()) {
+            TerminatingOpEffect effect = executeBody(op.bodies().get(actionIdx), List.of(), e);
+            switch (effect.terminatingOp()) {
+                case CoreOp.YieldOp _, JavaOp.YieldOp _, JavaOp.BreakOp _ -> {
+                    return new OpResultEffect(effect.operands().isEmpty() ? null : effect.operands().getFirst(), e);
+                }
+                case JavaOp.SwitchFallthroughOp _ -> actionIdx += 2;
+                default -> {
+                    return effect;
+                }
+            }
+        }
+        throw new InterpreterException("Switch action index out of bound");
+    }
+
     private OpEffect executeSwitchOp(JavaOp.SwitchOp op, Env e) {
         List<Value> operands = op.operands();
         Value sel = operands.get(0);
         int defLabelIdx = findDefLabelIdx(op);
-        int nullLabelIdx = findNullLabelIdx(op, defLabelIdx);
+        int nullLabelIdx = findNullLabelIdx(op);
         if (e.valueOf(sel) == null) {
             if (nullLabelIdx != -1) {
-                TerminatingOpEffect effect = executeBody(op.bodies().get(nullLabelIdx + 1), List.of(), e);
-                switch (effect.terminatingOp()) {
-                    case CoreOp.YieldOp _, JavaOp.YieldOp _, JavaOp.BreakOp _ -> {
-                        return new OpResultEffect(effect.operands().isEmpty() ? null : effect.operands().getFirst(), e);
-                    }
-                    case JavaOp.SwitchFallthroughOp _ -> {
-                    } // let execution continue
-                    default -> {
-                        return effect;
-                    }
-                }
+                return executeAction(op, nullLabelIdx + 1, e);
             } else {
                 return new TerminatingOpEffect(FAKE_THROW_OP, List.of(new NullPointerException()), e);
             }
         }
+
         int i;
         for (i = 0; i < op.bodies().size(); i+=2) {
             if (i == defLabelIdx || i == nullLabelIdx) {
@@ -328,24 +334,14 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
             } else if (op instanceof JavaOp.SwitchExpressionOp ||
                     isEnhancedSwitchStat((JavaOp.SwitchStatementOp) op, nullLabelIdx, e)) {
                 return new TerminatingOpEffect(FAKE_THROW_OP,
-                        List.of(new MatchException("non exhaustive switch expression", null)), e);
-            }
-        }
-        i++;
-        while (i < op.bodies().size()) {
-            TerminatingOpEffect effect = executeBody(op.bodies().get(i), List.of(), e);
-            switch (effect.terminatingOp()) {
-                case CoreOp.YieldOp _, JavaOp.YieldOp _, JavaOp.BreakOp _ -> {
-                    return new OpResultEffect(effect.operands().isEmpty() ? null : effect.operands().getFirst(), e);
-                }
-                case JavaOp.SwitchFallthroughOp _ -> i += 2;
-                default -> {
-                    return effect;
-                }
+                        List.of(new MatchException("Non-exhaustive switch", null)), e);
+            } else {
+                // traditional switch statement and no label applies result in a normal completion
+                return new OpResultEffect(null, e);
             }
         }
 
-        return new OpResultEffect(null, e);
+        return executeAction(op, i + 1, e);
     }
 
     private OpEffect executeContinueOp(JavaOp.ContinueOp continueOp, Env e) {

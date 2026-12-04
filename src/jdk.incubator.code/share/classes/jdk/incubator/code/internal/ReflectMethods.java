@@ -1647,10 +1647,10 @@ public class ReflectMethods extends TreeTranslatorPrev {
             Type switchType = adaptBottom(tree.type);
             FunctionType caseBodyType = CoreType.functionType(typeToCodeType(switchType));
 
-            SwitchBodyInfo bodyInfo = visitSwitchStatAndExpr(tree, tree.selector, target, tree.cases, caseBodyType,
+            List<Body.Builder> bodies = visitSwitchStatAndExpr(tree, tree.selector, target, tree.cases, caseBodyType,
                     !tree.hasUnconditionalPattern);
 
-            result = append(JavaOp.switchExpression(caseBodyType.returnType(), target, bodyInfo.handlesNull, bodyInfo.bodies));
+            result = append(JavaOp.switchExpression(caseBodyType.returnType(), target, bodies));
         }
 
         @Override
@@ -1659,28 +1659,44 @@ public class ReflectMethods extends TreeTranslatorPrev {
 
             FunctionType actionType = CoreType.FUNCTION_TYPE_VOID;
 
-            SwitchBodyInfo bodyInfo = visitSwitchStatAndExpr(tree, tree.selector, target, tree.cases, actionType,
+            List<Body.Builder> bodies = visitSwitchStatAndExpr(tree, tree.selector, target, tree.cases, actionType,
                     tree.patternSwitch && !tree.hasUnconditionalPattern);
 
-            result = append(JavaOp.switchStatement(target, bodyInfo.handlesNull, bodyInfo.bodies));
+            result = append(JavaOp.switchStatement(target, bodies));
         }
 
-        record SwitchBodyInfo(boolean handlesNull, List<Body.Builder> bodies) { }
-
-        private SwitchBodyInfo visitSwitchStatAndExpr(JCTree tree, JCExpression selector, Value target,
+        private List<Body.Builder> visitSwitchStatAndExpr(JCTree tree, JCExpression selector, Value target,
                                                           List<JCTree.JCCase> cases, FunctionType caseBodyType,
                                                           boolean isDefaultCaseNeeded) {
             List<Body.Builder> bodies = new ArrayList<>();
             Map<Symbol, JCVariableDecl> prevCaseVars = new LinkedHashMap<>();
             boolean hasDefaultCase = false;
-            boolean handlesNull = false;
 
             for (JCTree.JCCase c : cases) {
-                if (handlesNull(c)) {
-                    handlesNull = true;
-                }
                 if (isDefault(c)) {
                     hasDefaultCase = true;
+                }
+                if (c.labels.size() == 2 && c.labels.getFirst() instanceof JCConstantCaseLabel ccl &&
+                        TreeInfo.isNull(ccl.expr) && c.labels.last() instanceof JCDefaultCaseLabel) {
+                    // case null, default is modeled as case null that fallthrough to default
+                    // case null label body
+                    pushBody(ccl, CoreType.functionType(JavaType.BOOLEAN, target.type()));
+                    Block.Parameter localTarget = stack.body.entryBlock().parameters().getFirst();
+                    Op.Result nullConstant = append(CoreOp.constant(target.type(), null));
+                    Op.Result p = append(JavaOp.eq(localTarget, nullConstant));
+                    append(CoreOp.core_yield(p));
+                    Body.Builder caseNullLabel = stack.body;
+                    popBody();
+
+                    // case null action body
+                    pushBody(c.body, caseBodyType);
+                    append(JavaOp.switchFallthroughOp());
+                    Body.Builder caseNullBody = stack.body;
+                    popBody();
+
+                    bodies.add(caseNullLabel);
+                    bodies.add(caseNullBody);
+                    // we let the default case to be handled by the below code
                 }
                 Body.Builder caseLabel = visitCaseLabel(tree, target, c);
                 Body.Builder caseBody = visitCaseBody(tree, c, prevCaseVars, caseBodyType, cases.getLast() == c);
@@ -1709,7 +1725,7 @@ public class ReflectMethods extends TreeTranslatorPrev {
                 popBody();
             }
 
-            return new SwitchBodyInfo(handlesNull, bodies);
+            return bodies;
         }
 
         private static void addVars(com.sun.tools.javac.util.List<JCStatement> stats, Map<Symbol, JCVariableDecl> vars) {

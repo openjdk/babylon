@@ -27,7 +27,6 @@ package jdk.incubator.code.dialect.java;
 
 import jdk.incubator.code.*;
 import jdk.incubator.code.dialect.core.*;
-import jdk.incubator.code.dialect.java.JavaOp.SwitchOp.SwitchNullHandling;
 import jdk.incubator.code.extern.DialectFactory;
 import jdk.incubator.code.extern.ExternalizedOp;
 import jdk.incubator.code.extern.OpFactory;
@@ -35,7 +34,6 @@ import jdk.incubator.code.internal.BranchTarget;
 import jdk.incubator.code.internal.ConstantValueAnalysis;
 import jdk.incubator.code.internal.OpDeclaration;
 
-import java.lang.constant.ClassDesc;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
@@ -3368,28 +3366,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             permits SwitchStatementOp, SwitchExpressionOp {
 
         final List<Body> bodies;
-        final boolean handleNulls;
-
-        enum SwitchNullHandling {
-            ALLOW_NULL,
-            REJECT_NULL,
-            INFER;
-
-            static SwitchNullHandling of(ExternalizedOp def) {
-                return of(optionalBooleanAttribute(def, ATTRIBUTE_SWITCH_HANDLE_NULLS));
-
-            }
-
-            static SwitchNullHandling of(boolean handleNulls) {
-                return handleNulls ?
-                        ALLOW_NULL : REJECT_NULL;
-            }
-        }
-
-        /**
-         * The externalized attribute key for a switch that handles nulls.
-         */
-        static final String ATTRIBUTE_SWITCH_HANDLE_NULLS = "switch.handle.nulls";
 
         SwitchOp(SwitchOp that, CodeContext cc, CodeTransformer ct) {
             super(that, cc);
@@ -3397,7 +3373,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             // Copy body
             this.bodies = that.bodies.stream()
                     .map(b -> b.transform(cc, ct).build(this)).toList();
-            this.handleNulls = that.handleNulls;
         }
 
         /*
@@ -3470,27 +3445,15 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
          models the throwing of a MatchException.
          */
 
-        SwitchOp(Value target, SwitchNullHandling nullHandling, List<Body.Builder> bodyCs) {
+        SwitchOp(Value target, List<Body.Builder> bodyCs) {
             super(List.of(target));
 
             this.bodies = bodyCs.stream().map(bc -> bc.build(this)).toList();
-            this.handleNulls = switch (nullHandling) {
-                case ALLOW_NULL -> true;
-                case REJECT_NULL -> false;
-                case INFER -> inferNullCase();
-            };
         }
 
         @Override
         public List<Body> bodies() {
             return bodies;
-        }
-
-        @Override
-        public Map<String, Object> externalize() {
-            return handleNulls ?
-                    Map.of(ATTRIBUTE_SWITCH_HANDLE_NULLS, true) :
-                    Map.of();
         }
 
         boolean hasYieldStatements() {
@@ -3528,14 +3491,13 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             return -1;
         }
 
-        private int findNullLabelIdx(int defLabelIdx) {
+        private int findNullLabelIdx() {
             for (int i = 0; i < bodies.size(); i += 2) {
                 if (isNullLabel(bodies.get(i))) {
                     return i;
                 }
             }
-            // case null can be merged with default
-            return handleNulls ? defLabelIdx : -1;
+            return -1;
         }
 
         @Override
@@ -3543,7 +3505,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             // map bodies to blocks
             List<Block.Builder> blocks = new ArrayList<>();
             int defLabelIdx = findDefLabelIdx();
-            int nullLabelIdx = findNullLabelIdx(defLabelIdx);
+            int nullLabelIdx = findNullLabelIdx();
             Value selectorExpression = b.context().getValue(operands().getFirst());
             boolean selectorCanBeNull = !(selectorExpression.type() instanceof PrimitiveType);
             // decide which label will use the incoming block
@@ -3686,30 +3648,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 return blocks.get(i);
             }
         }
-
-        /**
-         * {@return {@code true} if this switch operation handles nulls}
-         */
-        public boolean handleNulls() {
-            return handleNulls;
-        }
-
-        private boolean inferNullCase() {
-            /*
-            case null is modeled like this:
-            (%4 : T)boolean -> {
-                %5 : T = constant @null;
-                %6 : boolean = eq %4 %5;
-                yield %6;
-            }
-            * */
-            for (int i = 0; i < bodies().size() - 2; i+=2) {
-                if (isNullLabel(bodies().get(i))) {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 
     /**
@@ -3728,7 +3666,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
         final CodeType resultType;
 
         SwitchExpressionOp(ExternalizedOp def) {
-            this(def.resultType(), requireSingleOperand(def), SwitchNullHandling.of(def), def.bodyDefinitions());
+            this(def.resultType(), requireSingleOperand(def), def.bodyDefinitions());
         }
 
         SwitchExpressionOp(SwitchExpressionOp that, CodeContext cc, CodeTransformer ct) {
@@ -3742,8 +3680,8 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             return new SwitchExpressionOp(this, cc, ct);
         }
 
-        SwitchExpressionOp(CodeType resultType, Value target, SwitchNullHandling nullHandling, List<Body.Builder> bodyCs) {
-            super(target, nullHandling, requireBodyPairs(NAME, requireMinBodies(NAME, bodyCs, 2)));
+        SwitchExpressionOp(CodeType resultType, Value target, List<Body.Builder> bodyCs) {
+            super(target, requireBodyPairs(NAME, requireMinBodies(NAME, bodyCs, 2)));
             this.resultType = resultType == null ? bodies.get(1).yieldType() : resultType;
         }
 
@@ -3768,7 +3706,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
         static final String NAME = "java.switch.statement";
 
         SwitchStatementOp(ExternalizedOp def) {
-            this(requireSingleOperand(def), SwitchNullHandling.of(def), def.bodyDefinitions());
+            this(requireSingleOperand(def), def.bodyDefinitions());
         }
 
         SwitchStatementOp(SwitchStatementOp that, CodeContext cc, CodeTransformer ct) {
@@ -3780,8 +3718,27 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             return new SwitchStatementOp(this, cc, ct);
         }
 
-        SwitchStatementOp(Value target, SwitchNullHandling nullHandling, List<Body.Builder> bodyCs) {
-            super(target, nullHandling, requireBodyPairs(NAME, requireMinBodies(NAME, bodyCs, nullHandling == SwitchNullHandling.ALLOW_NULL ? 2 : 0)));
+        SwitchStatementOp(Value target, List<Body.Builder> bodyCs) {
+            // min number of bodies for a switch statement depends on whether the switch statement is enhanced or not
+            // non-enhanced switch statement may have zero bodies
+            // e.g.
+            // Integer i = ...;
+            // switch (i) {
+            // }
+            // enhanced switch statement must be exhaustive, so it require two bodies representing
+            // implicit/explicit default
+            // e.g.
+            // Object o = ...;
+            // switch(o) {
+            //  default;;
+            // }
+            // switch(o) {
+            //  case Object:;
+            // }
+
+            // for now, we relax the validation by allowing zero bodies in all cases
+
+            super(target, requireBodyPairs(NAME, requireMinBodies(NAME, bodyCs, 0)));
         }
 
         @Override
@@ -7303,17 +7260,13 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
      * Case bodies are provided as pairs of bodies, where the first body of each pair is the predicate body and the
      * second is the corresponding action body. The result type of the operation will be derived from the yield type of
      * the first action body.
-     * <p>
-     * The returned switch expression operation handles nulls if this factory can determine that at least one of the
-     * predicate bodies accepts null selector values. For more explicit selection of null-handling policy, please
-     * use {@link #switchExpression(CodeType, Value, boolean, List)}.</p>
      *
      * @param target the switch target value
      * @param bodies the body builders for the predicate and action bodies
      * @return the switch expression operation
      */
     public static SwitchExpressionOp switchExpression(Value target, List<Body.Builder> bodies) {
-        return new SwitchExpressionOp(null, target, SwitchNullHandling.INFER, bodies);
+        return new SwitchExpressionOp(null, target, bodies);
     }
 
     /**
@@ -7321,10 +7274,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
      * <p>
      * Case bodies are provided as pairs of bodies, where the first body of each pair is the predicate body and the
      * second is the corresponding action body.
-     * <p>
-     * The returned switch expression operation handles nulls if this factory can determine that at least one of the
-     * predicate bodies accepts null selector values. For more explicit selection of null-handling policy, please
-     * use {@link #switchExpression(CodeType, Value, boolean, List)}.</p>
      *
      * @param resultType the result type of the expression
      * @param target     the switch target value
@@ -7334,26 +7283,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
     public static SwitchExpressionOp switchExpression(CodeType resultType, Value target,
                                                       List<Body.Builder> bodies) {
         Objects.requireNonNull(resultType);
-        return new SwitchExpressionOp(resultType, target, SwitchNullHandling.INFER, bodies);
-    }
-
-    /**
-     * Creates a switch expression operation.
-     * <p>
-     * Case bodies are provided as pairs of bodies, where the first body of each pair is the predicate body and the
-     * second is the corresponding action body.
-     *
-     * @param resultType  the result type of the expression
-     * @param target      the switch target value
-     * @param handleNulls whether the switch expression handles nulls
-     * @param bodies      the body builders for the predicate and action bodies
-     * @return the switch expression operation
-     */
-    public static SwitchExpressionOp switchExpression(CodeType resultType, Value target,
-                                                      boolean handleNulls,
-                                                      List<Body.Builder> bodies) {
-        Objects.requireNonNull(resultType);
-        return new SwitchExpressionOp(resultType, target, SwitchNullHandling.of(handleNulls), bodies);
+        return new SwitchExpressionOp(resultType, target, bodies);
     }
 
     /**
@@ -7361,32 +7291,13 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
      * <p>
      * Case bodies are provided as pairs of bodies, where the first body of each pair is the predicate body and the
      * second is the corresponding action body.
-     * <p>
-     * The returned switch statement operation handles nulls if this factory can determine that at least one of the
-     * predicate bodies accepts null selector values. For more explicit selection of null-handling policy, please
-     * use {@link #switchStatement(Value, boolean, List)}.</p>
      *
      * @param target the switch target value
      * @param bodies the body builders for the predicate and action bodies
      * @return the switch statement operation
      */
     public static SwitchStatementOp switchStatement(Value target, List<Body.Builder> bodies) {
-        return new SwitchStatementOp(target, SwitchNullHandling.INFER, bodies);
-    }
-
-    /**
-     * Creates a switch statement operation.
-     * <p>
-     * Case bodies are provided as pairs of bodies, where the first body of each pair is the predicate body and the
-     * second is the corresponding action body.
-     *
-     * @param target the switch target value
-     * @param handleNulls whether the switch statement handles nulls
-     * @param bodies the body builders for the predicate and action bodies
-     * @return the switch statement operation
-     */
-    public static SwitchStatementOp switchStatement(Value target, boolean handleNulls, List<Body.Builder> bodies) {
-        return new SwitchStatementOp(target, SwitchNullHandling.of(handleNulls), bodies);
+        return new SwitchStatementOp(target, bodies);
     }
 
     /**
