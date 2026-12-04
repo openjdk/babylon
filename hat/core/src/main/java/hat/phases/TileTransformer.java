@@ -746,13 +746,13 @@ public class TileTransformer {
         throw new IllegalStateException("Type conversion not supported: " + fromType + " -> " + toType);
     }
 
-    private static CodeType foldType(CodeType typeA, CodeType typeB, CodeType resultType, IntBinaryOperator evaluate) {
+    private static CodeType foldType(JavaOp.BinaryOp binaryOp, CodeType typeA, CodeType typeB) {
         if (typeA instanceof ConstantType a && typeB instanceof ConstantType b) {
             if (a.value() instanceof Integer && b.value() instanceof Integer) {
-                return new ConstantType(DType.INT, evaluate.applyAsInt((Integer) a.value(), (Integer) b.value()));
+                return new ConstantType(DType.INT, BinaryOps.evaluate(binaryOp, (Integer) a.value(), (Integer) b.value()));
             }
         }
-        return resultType;
+        return binaryOp.resultType();
     }
 
     private record FunctionTable(CodeType rType, List<? extends CodeType> argTypes) {
@@ -814,22 +814,7 @@ public class TileTransformer {
                     Value right = binaryOp.rhsOperand();
                     CodeType codeTypeA = valueTypeMap.get(left);
                     CodeType codeTypeB = valueTypeMap.get(right);
-                    CodeType foldType;
-                    switch (binaryOp) {
-                        case JavaOp.MulOp _ ->
-                                foldType = foldType(codeTypeA, codeTypeB, binaryOp.resultType(), (x, y) -> x * y);
-                        case JavaOp.ModOp _ ->
-                                foldType = foldType(codeTypeA, codeTypeB, binaryOp.resultType(), (x, y) -> x % y);
-                        case JavaOp.DivOp _ ->
-                                foldType = foldType(codeTypeA, codeTypeB, binaryOp.resultType(), (x, y) -> x / y);
-                        case JavaOp.AddOp _ ->
-                                foldType = foldType(codeTypeA, codeTypeB, binaryOp.resultType(), Integer::sum);
-                        case JavaOp.SubOp _ ->
-                                foldType = foldType(codeTypeA, codeTypeB, binaryOp.resultType(), (x, y) -> x - y);
-                        default ->
-                                throw new IllegalArgumentException("Operation not supported: " + binaryOp.getClass());
-                    }
-                    valueTypeMap.put(op.result(), foldType);
+                    valueTypeMap.put(op.result(), foldType(binaryOp, codeTypeA, codeTypeB));
                 }
                 case JavaOp.UnaryOp _ -> {
                     CodeType t = checkWithTypeInterpreter(op, externalizeOpName(op), valueTypeMap);
