@@ -415,6 +415,66 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
     }
 
     /**
+     * Computes tile < n
+     * @param tileA : tile
+     * @param n : scalar value
+     * @return {@link Tile}
+     */
+    public static Tile lessThan(Tile tileA, Number n) {
+        throw new UnsupportedOperationException("Tile#lessThan is a compiler intrinsic.");
+    }
+
+    /**
+     * Computes tileA < tileB
+     * @param tileA
+     * @param tileB
+     * @return {@link Tile}
+     */
+    public static Tile lessThan(Tile tileA, Tile tileB) {
+        throw new UnsupportedOperationException("Tile#lessThan is a compiler intrinsic.");
+    }
+
+    /**
+     * Computes tile > n
+     * @param tile
+     * @param n : scalar value
+     * @return {@link Tile}
+     */
+    public static Tile greaterThan(Tile tile, Number n) {
+        throw new UnsupportedOperationException("Tile#greaterThan is a compiler intrinsic.");
+    }
+
+    /**
+     * Computes tileA > tileB
+     * @param tileA: tile
+     * @param tileA: tile
+     * @return {@link Tile}
+     */
+    public static Tile greaterThan(Tile tileA, Tile tileB) {
+        throw new UnsupportedOperationException("Tile#greaterThan is a compiler intrinsic.");
+    }
+
+    /**
+     * Computes tile & tileB
+     * @param tileA
+     * @param tileB
+     * @return {@link Tile}
+     */
+    public static Tile and(Tile tileA, Tile tileB) {
+        throw new UnsupportedOperationException("Tile#and is a compiler intrinsic.");
+    }
+
+    /**
+     * Computes tile | tileB
+     * @param tileA
+     * @param tileB
+     * @return {@link Tile}
+     */
+    public static Tile or(Tile tileA, Tile tileB) {
+        throw new UnsupportedOperationException("Tile#or is a compiler intrinsic.");
+    }
+
+    /**
      * Convert input a tile type into another type using the class {@link DType}.
      * This applies a default rounding mode which is round to nearest with ties to even.
      *

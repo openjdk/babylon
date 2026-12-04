@@ -133,8 +133,16 @@ public class TileOps {
         return new GatherOp(typeResult, ptrValueOffset);
     }
 
+    public static Op gather(CodeType typeResult, Value ptrValueOffset, Value mask, Value padding) {
+        return new GatherOp(typeResult, ptrValueOffset, mask, padding);
+    }
+
     public static Op scatter(Value ptrValue, Value tile) {
         return new ScatterOp(ptrValue, tile);
+    }
+
+    public static Op scatter(Value ptrValue, Value tile, Value mask) {
+        return new ScatterOp(ptrValue, tile, mask);
     }
 
     public static Op offsetIndex(CodeType typeResult, Value ptrValue, Value indexTile) {
@@ -670,6 +678,15 @@ public class TileOps {
         GatherOp(CodeType tensorType, Value ptr) {
             super(NAME, tensorType, List.of(ptr));
         }
+
+        GatherOp(CodeType tensorType, Value ptr, Value mask, Value padding) {
+            super(NAME, tensorType, List.of(ptr, mask, padding));
+        }
+
+        public boolean withMask() {
+            return operands().size() == 3;
+        }
+
     }
 
     public static class OffsetOp extends TileContextOp implements Precedence.LoadOrConv {
@@ -703,6 +720,14 @@ public class TileOps {
 
         ScatterOp(Value ptr, Value tile) {
             super(NAME, JavaType.VOID, List.of(ptr, tile));
+        }
+
+        ScatterOp(Value ptr, Value tile, Value mask) {
+            super(NAME, JavaType.VOID, List.of(ptr, tile, mask));
+        }
+
+        public boolean withMask() {
+            return operands().size() == 3;
         }
     }
 

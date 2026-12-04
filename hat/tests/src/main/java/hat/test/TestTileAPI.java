@@ -59,9 +59,12 @@ import static hat.TileContext.scatter;
 import static hat.TileContext.shape;
 import static hat.TileContext.store;
 import static hat.types.Tile.add;
+import static hat.types.Tile.and;
 import static hat.types.Tile.arange;
 import static hat.types.Tile.ceildiv;
 import static hat.types.Tile.full;
+import static hat.types.Tile.greaterThan;
+import static hat.types.Tile.lessThan;
 import static hat.types.Tile.min;
 import static hat.types.Tile.mma;
 import static hat.types.Tile.numTiles;
@@ -88,6 +91,13 @@ public class TestTileAPI {
         Random r = new Random(71);
         for (int i = 0; i < input.m(); i++) {
             input.array(i, r.nextFloat());
+        }
+    }
+
+    private void initRandomRange(TensorF32 input, float origin, float bound) {
+        Random r = new Random(71);
+        for (int i = 0; i < input.m(); i++) {
+            input.array(i, r.nextFloat(origin, bound));
         }
     }
 
@@ -1548,4 +1558,59 @@ public class TestTileAPI {
             HATAsserts.assertEquals(r + (1 + 1), result.array(i), 0.001f);
         }
     }
+
+    @Reflect
+    public static void gatherWithMask(Tensor x, Tensor y, final int N, final int tileSize) {
+        final int bidx = BIDX();
+        Tile pos = Tile.add(bidx * tileSize, arange(tileSize));
+
+        // Define a valid range: e.g., all elements rom the positions < N
+        Tile validRange = lessThan(pos, N);
+        // Gather all elements within the valid range, otherwise a padding value os applied.
+        Tile values = gather(x, pos, validRange, 0.0f);
+
+        // Mask: all values obtain must be positive values and within the valid range
+        Tile positiveTile = greaterThan(values, 0);
+        Tile positiveValuesMask = and(validRange, positiveTile);
+
+        // set the positive values within the valid range
+        scatter(y, pos, values, positiveValuesMask);
+    }
+
+    @Reflect
+    public static void gatherWithMask(ComputeContext computeContext, TensorF32 x, TensorF32 y, final int N, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(x.m(), tileSize), () -> gatherWithMask(x, y, N, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_33() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
+        final int size = 128;
+        final int tileSize = 16;
+        TensorF32 input = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        TensorF32 outputPrep = TensorF32.create(accelerator, size);
+        initRandomRange(input, -1, 1);
+        initRandomRange(output, -10, 100);
+        for (int i = 0; i < outputPrep.m(); i++) {
+            outputPrep.array(i, output.array(i));
+        }
+
+        final int validRange = size / 2;
+        accelerator.compute((@Reflect Compute)
+                computeContext ->
+                        gatherWithMask(computeContext, input, output, validRange, tileSize));
+
+        for (int i = 0; i < size; i++) {
+            float expected = outputPrep.array(i);
+            if ((i < validRange) && (input.array(i) > 0)) {
+                expected = input.array(i);
+            }
+            HATAsserts.assertEquals(expected, output.array(i), 0.001f);
+        }
+
+    }
+
 }

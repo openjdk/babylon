@@ -1142,6 +1142,26 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
 
     @Override
     public OpenCLHATKernelBuilder tileNumBlockOp(TileOps.TileNumBlockOp tileNumBlockOp) {
-        throw new UnsupportedOperationException("Tile num blocks ops not suported");
+        throw new UnsupportedOperationException("Tile num blocks ops not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder lessThanOp(ArithMathOps.LessThanOp lessThanOp) {
+        throw new UnsupportedOperationException("Tile LessThanOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder greaterThanOp(ArithMathOps.GreaterThanOp lessThanOp) {
+        throw new UnsupportedOperationException("Tile GreaterThanOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder andOp(ArithMathOps.AndOp andOp) {
+        throw new UnsupportedOperationException("Tile AndOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder orOp(ArithMathOps.OrOp orOp) {
+        throw new UnsupportedOperationException("Tile OrOp op not supported");
     }
 }

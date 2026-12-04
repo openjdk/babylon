@@ -1447,14 +1447,14 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder tileGatherOp(TileOps.GatherOp gatherOp) {
-        return tileLoad().paren(_ -> recurseResultOrThrow(gatherOp.operands().getFirst()));
+        return either(gatherOp.withMask(), _ -> tileLoadMasked(), _ -> tileLoad())
+                .paren(_ -> commaSpaceSeparated(gatherOp.operands(), this::recurseResultOrThrow));
     }
 
     @Override
     public CudaHATKernelBuilder tileScatterOp(TileOps.ScatterOp scatterOp) {
-        return tileStore().paren(_ ->
-                recurseResultOrThrow(scatterOp.operands().getFirst())
-                        .comma().sp().recurseResultOrThrow(scatterOp.operands().getLast()));
+        return either(scatterOp.withMask(), _ -> tileStoreMask(), _ -> tileStore())
+                .paren(_ -> commaSpaceSeparated(scatterOp.operands(), this::recurseResultOrThrow));
     }
 
     @Override
@@ -1522,6 +1522,34 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
             default -> throw new IllegalStateException("Illegal BLOCK dimension");
         }
         return self();
+    }
+
+    @Override
+    public CudaHATKernelBuilder lessThanOp(ArithMathOps.LessThanOp lessThanOp) {
+        return recurseResultOrThrow(lessThanOp.operands().getFirst())
+                .sp().lt().sp()
+                .recurseResultOrThrow(lessThanOp.operands().getLast());
+    }
+
+    @Override
+    public CudaHATKernelBuilder greaterThanOp(ArithMathOps.GreaterThanOp greaterThanOp) {
+        return recurseResultOrThrow(greaterThanOp.operands().getFirst())
+                .sp().gt().sp()
+                .recurseResultOrThrow(greaterThanOp.operands().getLast());
+    }
+
+    @Override
+    public CudaHATKernelBuilder andOp(ArithMathOps.AndOp andOp) {
+        return recurseResultOrThrow(andOp.operands().getFirst())
+                .sp().ampersand().sp()
+                .parenthesisIfNeeded(andOp, andOp.operands().getLast().asResult().op());
+    }
+
+    @Override
+    public CudaHATKernelBuilder orOp(ArithMathOps.OrOp orOp) {
+        return recurseResultOrThrow(orOp.operands().getFirst())
+                .sp().bitwiseOR().sp()
+                .parenthesisIfNeeded(orOp, orOp.operands().getLast().asResult().op());
     }
 
     // CUDA Tile Constructs
@@ -1619,9 +1647,18 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return id("load");
     }
 
+    private CudaHATKernelBuilder tileLoadMasked() {
+        return id("load_masked");
+    }
+
     private CudaHATKernelBuilder tileStore() {
         return id("store");
     }
+
+    private CudaHATKernelBuilder tileStoreMask() {
+        return id("store_masked");
+    }
+
 
     private CudaHATKernelBuilder tileIota() {
         return tileContext().id("iota");

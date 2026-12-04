@@ -25,11 +25,7 @@
 package hat.dialect;
 
 import hat.codetypes.TileType;
-import jdk.incubator.code.AbstractOp;
-import jdk.incubator.code.CodeContext;
-import jdk.incubator.code.CodeTransformer;
-import jdk.incubator.code.CodeType;
-import jdk.incubator.code.Value;
+import jdk.incubator.code.*;
 import jdk.incubator.code.dialect.java.JavaType;
 import jdk.incubator.code.extern.ExternalizedOp;
 import optkl.util.ops.Precedence;
@@ -163,6 +159,92 @@ public class ArithMathOps {
         }
 
         AddOp(CodeType type, Value a, Value b) {
+            super(NAME, type, List.of(a, b));
+        }
+
+    }
+
+    public static class LessThanOp extends ArithMathOp implements Precedence.Relational {
+        public static final String NAME = "arith.lessThan";
+
+        public LessThanOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        LessThanOp(LessThanOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public LessThanOp transform(CodeContext cc, CodeTransformer ot) {
+            return new LessThanOp(this, cc);
+        }
+
+        LessThanOp(CodeType type, Value a, Value b) {
+            super(NAME, type, List.of(a, b));
+        }
+    }
+
+    public static class GreaterThanOp extends ArithMathOp implements Precedence.Relational {
+        public static final String NAME = "arith.greaterThan";
+
+        public GreaterThanOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        GreaterThanOp(GreaterThanOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public GreaterThanOp transform(CodeContext cc, CodeTransformer ot) {
+            return new GreaterThanOp(this, cc);
+        }
+
+        GreaterThanOp(CodeType type, Value a, Value b) {
+            super(NAME, type, List.of(a, b));
+        }
+
+    }
+
+    public static class AndOp extends ArithMathOp implements Precedence.And {
+        public static final String NAME = "arith.and";
+
+        public AndOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        AndOp(AndOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public AndOp transform(CodeContext cc, CodeTransformer ot) {
+            return new AndOp(this, cc);
+        }
+
+        AndOp(CodeType type, Value a, Value b) {
+            super(NAME, type, List.of(a, b));
+        }
+    }
+
+    public static class OrOp extends ArithMathOp implements Precedence.Or {
+        public static final String NAME = "arith.or";
+
+        public OrOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        OrOp(OrOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public OrOp transform(CodeContext cc, CodeTransformer ot) {
+            return new OrOp(this, cc);
+        }
+
+        OrOp(CodeType type, Value a, Value b) {
             super(NAME, type, List.of(a, b));
         }
 
@@ -410,6 +492,23 @@ public class ArithMathOps {
     public static MMAOp mma(Value tensorA, Value tensorB, Value tensorC) {
         return new MMAOp(tensorA, tensorB, tensorC);
     }
+
+    public static LessThanOp lessThan(CodeType typeResult, Value aValue, Value bValue) {
+        return new LessThanOp(typeResult, aValue, bValue);
+    }
+
+    public static GreaterThanOp greaterThan(CodeType typeResult, Value aValue, Value bValue) {
+        return new GreaterThanOp(typeResult, aValue, bValue);
+    }
+
+    public static AndOp and(CodeType typeResult, Value aValue, Value bValue) {
+        return new AndOp(typeResult, aValue, bValue);
+    }
+
+    public static OrOp or(CodeType typeResult, Value aValue, Value bValue) {
+        return new OrOp(typeResult, aValue, bValue);
+    }
+
 
     private ArithMathOps() {
         /* This utility class should not be instantiated */

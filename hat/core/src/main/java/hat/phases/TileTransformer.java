@@ -607,6 +607,20 @@ public class TileTransformer {
             return block.add(TileOps.gather(typeResult, loadOffsetValue));
         }
 
+        public Value gather(CodeType typeResult, Op.Result result,
+                            CodeType pointerType, Value pointerValue,
+                            CodeType tileIndexType, Value index,
+                            CodeType maskType, Value mask,
+                            CodeType paddingType, Value paddingValue) {
+            // Add offset
+            Op.Result loadOffsetValue = addVarOffset(typeResult, pointerValue, index);
+            // Add gather
+            return block.add(TileOps.gather(typeResult,
+                    loadOffsetValue,
+                    block.context().getValue(mask),
+                    block.context().getValue(paddingValue)));
+        }
+
         public Value scatter(CodeType typeResult, Op.Result result,
                             CodeType pointerType, Value pointerValue,
                             CodeType tileIndexType, Value index,
@@ -615,6 +629,51 @@ public class TileTransformer {
             Op.Result loadOffsetValue = addVarOffset(tileIndexType, pointerValue, index);
             // Add scatter operation
             return block.add(TileOps.scatter(loadOffsetValue, block.context().getValue(tile)));
+        }
+
+        public Value scatter(CodeType typeResult, Op.Result result,
+                             CodeType pointerType, Value pointerValue,
+                             CodeType tileIndexType, Value index,
+                             CodeType tileType, Value tile,
+                             CodeType maskType, Value maskValue) {
+            // Add offset operation
+            Op.Result loadOffsetValue = addVarOffset(tileIndexType, pointerValue, index);
+            // Add scatter operation
+            return block.add(TileOps.scatter(loadOffsetValue,
+                    block.context().getValue(tile),
+                    block.context().getValue(maskValue)));
+        }
+
+        public Value lessThan(CodeType typeResult, Op.Result result,
+                              CodeType aType, Value aValue,
+                              CodeType bType, Value bValue) {
+            return block.add(ArithMathOps.lessThan(typeResult,
+                    block.context().getValue(aValue),
+                    block.context().getValue(bValue)));
+        }
+
+        public Value greaterThan(CodeType typeResult, Op.Result result,
+                              CodeType aType, Value aValue,
+                              CodeType bType, Value bValue) {
+            return block.add(ArithMathOps.greaterThan(typeResult,
+                    block.context().getValue(aValue),
+                    block.context().getValue(bValue)));
+        }
+
+        public Value and(CodeType typeResult, Op.Result result,
+                                 CodeType aType, Value aValue,
+                                 CodeType bType, Value bValue) {
+            return block.add(ArithMathOps.and(typeResult,
+                    block.context().getValue(aValue),
+                    block.context().getValue(bValue)));
+        }
+
+        public Value or(CodeType typeResult, Op.Result result,
+                         CodeType aType, Value aValue,
+                         CodeType bType, Value bValue) {
+            return block.add(ArithMathOps.or(typeResult,
+                    block.context().getValue(aValue),
+                    block.context().getValue(bValue)));
         }
 
         private Op.Result addVarOffset(CodeType typeResult, Value pointerValue, Value index) {
@@ -1344,7 +1403,30 @@ public class TileTransformer {
             throw new IllegalStateException("Expected a TypeTile<PtrTrype>");
         }
 
+        public static TileType gather(CodeType pointerTensor, CodeType index, CodeType mask, CodeType paddingValue) {
+            return gather(pointerTensor, index);
+        }
+
         public static void scatter(CodeType pointer, CodeType index, CodeType tile) {
+        }
+
+        public static void scatter(CodeType pointer, CodeType index, CodeType tile, CodeType mask) {
+        }
+
+        public static CodeType lessThan(CodeType typeA, CodeType typeB) {
+            return checkTileShapeComparisonOperation(typeA, typeB);
+        }
+
+        public static CodeType greaterThan(CodeType typeA, CodeType typeB) {
+            return checkTileShapeComparisonOperation(typeA, typeB);
+        }
+
+        public static CodeType and(CodeType typeA, CodeType typeB) {
+            return checkTileShapeComparisonOperation(typeA, typeB);
+        }
+
+        public static CodeType or(CodeType typeA, CodeType typeB) {
+            return checkTileShapeComparisonOperation(typeA, typeB);
         }
 
         static boolean isMMADimensionCompatible(List<Integer> dimA, List<Integer> dimB, List<Integer> dimC) {
@@ -1547,6 +1629,26 @@ public class TileTransformer {
             } else {
                 throw new UnsupportedOperationException("DTupe not supported");
             }
+        }
+
+        private static CodeType checkTileShapeComparisonOperation(CodeType a, CodeType b) {
+            if (a instanceof TileType tt && !(b instanceof TileType)) {
+                return new TileType(DType.BOOLEAN, tt.shape());
+            } else if (!(a instanceof TileType) && b instanceof TileType tt2) {
+                return new TileType(DType.BOOLEAN, tt2.shape());
+            } else if (a instanceof TileType tt1 && b instanceof TileType tt2) {
+                // Are shapes compatible?
+                if (tt1.shape().size() != tt2.shape().size()) {
+                    throw new IllegalStateException("Shapes for the bitwise operations are not compatible");
+                }
+                for (int i = 0; i < tt1.shape().size(); i++) {
+                    if (!Objects.equals(tt1.shape().get(i), tt2.shape().get(i))) {
+                        throw new IllegalStateException("Shapes for the bitwise operations are not compatible");
+                    }
+                }
+                return new TileType(DType.BOOLEAN, tt1.shape());
+            }
+            throw new IllegalStateException("[error] bitwise type not supported");
         }
 
     }
