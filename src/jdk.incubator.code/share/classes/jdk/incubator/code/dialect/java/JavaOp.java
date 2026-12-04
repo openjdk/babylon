@@ -3482,7 +3482,13 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                     cop.value() instanceof Boolean trueValue && trueValue;
         }
 
-        private int findDefLabelIdx() {
+        /**
+         * Find the index of the body that represent the default label. The default label is modeled as a body
+         * with no parameter and yield a true value.
+         *
+         * @return the index of the default label if present, -1 otherwise.
+        * */
+        public int findDefLabelIdx() {
             for (int i = 0; i < bodies.size(); i += 2) {
                 if (isDefaultLabel(bodies.get(i))) {
                     return i;
@@ -3491,7 +3497,13 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             return -1;
         }
 
-        private int findNullLabelIdx() {
+        /**
+         * Find the index of the body that represent the null label. The null label is modeled as a body
+         * that yield the value of comparing the target against the null value.
+         *
+         * @return the index of the null label if present, -1 otherwise.
+         * */
+        public int findNullLabelIdx() {
             for (int i = 0; i < bodies.size(); i += 2) {
                 if (isNullLabel(bodies.get(i))) {
                     return i;

@@ -199,45 +199,6 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         }
     }
 
-    static boolean isDefaultLabel(Body labelBody) {
-        return labelBody != null &&
-                labelBody.blocks().size() == 1 &&
-                labelBody.entryBlock().parameters().isEmpty() &&
-                labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yop &&
-                yop.yieldValue().declaringElement() instanceof CoreOp.ConstantOp cop &&
-                cop.resultType().equals(BOOLEAN) &&
-                cop.value() instanceof Boolean trueValue && trueValue;
-    }
-
-    static boolean isNullLabel(Body labelBody) {
-        //@@@ when op pattern matching is ready, we can use it
-        return labelBody != null &&
-                labelBody.blocks().size() == 1 &&
-                labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yieldOp &&
-                yieldOp.yieldValue() instanceof Op.Result opr &&
-                opr.op() instanceof JavaOp.EqOp eqOp &&
-                eqOp.operands().stream().anyMatch(v -> v instanceof Op.Result r && r.op() instanceof CoreOp.ConstantOp cop
-                        && cop.value() == null);
-    }
-
-    static int findDefLabelIdx(JavaOp.SwitchOp swOp) {
-        for (int i = 0; i < swOp.bodies().size(); i += 2) {
-            if (isDefaultLabel(swOp.bodies().get(i))) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    static int findNullLabelIdx(JavaOp.SwitchOp swOp) {
-        for (int i = 0; i < swOp.bodies().size(); i += 2) {
-            if (isNullLabel(swOp.bodies().get(i))) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
     static final Set<Class<?>> PRIMITIVE_WRAPPERS = Set.of(Byte.class, Short.class,
             Character.class, Integer.class, Long.class, Float.class, Double.class, Boolean.class);
 
@@ -303,8 +264,8 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
     private OpEffect executeSwitchOp(JavaOp.SwitchOp op, Env e) {
         List<Value> operands = op.operands();
         Value sel = operands.get(0);
-        int defLabelIdx = findDefLabelIdx(op);
-        int nullLabelIdx = findNullLabelIdx(op);
+        int defLabelIdx = op.findDefLabelIdx();
+        int nullLabelIdx = op.findNullLabelIdx();
         if (e.valueOf(sel) == null) {
             if (nullLabelIdx != -1) {
                 return executeAction(op, nullLabelIdx + 1, e);
