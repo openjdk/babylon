@@ -1580,14 +1580,11 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
             oparen();
         }
         recurseResultOrThrow(operands.getFirst()).comma().sp();
-        for (int i = 0; i < tileRank - 1; i++) {
-            constant(Integer.toString(i)).id("_ic").cparen().comma();
-        }
-        return constant(Integer.toString((tileRank - 1))).id("_ic").cparen();
+        IntStream.range(0, tileRank - 1).forEach(i -> literalIC(i).cparen().comma());
+        return literalIC((tileRank - 1)).cparen();
     }
 
-    @Override
-    public CudaHATKernelBuilder maxOp(MaxOp maxOp) {
+    private CudaHATKernelBuilder emitReduceMax(MaxOp maxOp) {
         // Three cases for the code gen:
         // Case 1: we reduce all the axis (no input parameters about the axes or keepDims)
         if (maxOp.operands().size() == 1) {
@@ -1601,12 +1598,35 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         }
 
         // Case 3: We have one axis to reduce from.
-        return tileReduceMax().paren(_ -> {
-            recurseResultOrThrow(maxOp.operands().getFirst())
-                    .comma().sp()
-                    .recurseResultOrThrow(maxOp.operands().get(1))
-                    .either(isValueAConstantOp(maxOp.operands().get(1)), _ -> id("_ic"), _ -> self());
-        });
+        return tileReduceMax().paren(_ ->
+                recurseResultOrThrow(maxOp.operands().getFirst())
+                .comma().sp()
+                .recurseResultOrThrow(maxOp.operands().get(1))
+                .either(isValueAConstantOp(maxOp.operands().get(1)), _ -> id("_ic"), _ -> self()));
+    }
+
+    @Override
+    public CudaHATKernelBuilder maxOp(MaxOp maxOp) {
+        CodeType codeTypeTile = maxOp.operands().getFirst().type();
+        CodeType maxType = maxOp.resultType();
+
+        if (codeTypeTile instanceof TileType tileType && maxType instanceof TileType resultType) {
+            if (tileType.rank() == resultType.rank()) {
+                // keepDim = true
+                return emitReduceMax(maxOp);
+            }
+            // keepDim = false
+            // We need to reshape to the resulting type shape.
+            // Thus, we can detect reshape automatically.
+            return reshape().paren( _->
+                    emitReduceMax(maxOp)
+                            .comma().sp()
+                            .tileShape()
+                            .brace(_ ->
+                                    commaSpaceSeparated(resultType.shape(), this::literalIC)));
+        } else {
+            throw new IllegalStateException("[CodeGen] Expected a TileType for both the max operation first operand and the max result type");
+        }
     }
 
     private boolean isValueAConstantOp(Value value) {

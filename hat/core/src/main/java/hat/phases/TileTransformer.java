@@ -543,12 +543,17 @@ public class TileTransformer {
 
         public Value max(CodeType type, Op.Result result,
                          CodeType typeTile, Value tile,
-                         CodeType typeIndex, Value index,
+                         CodeType typeAxes, Value axes,
                          CodeType typeKeepDims, Value keepDims) {
+
+            if (axes.declaringElement() instanceof CoreOp.VarAccessOp.VarLoadOp) {
+                throw new IllegalStateException("[Error] Tile.max axes must be passed directly instead of declaring a variable");
+            }
+
             return addOrThrow(type, () ->
                     block.add(ArithMathOps.max(type,
                             block.context().getValue(tile),
-                            block.context().getValue(index),
+                            block.context().getValue(axes),
                             block.context().getValue(keepDims))));
         }
 
@@ -1494,14 +1499,20 @@ public class TileTransformer {
         }
 
         public static CodeType max(CodeType tile, CodeType index, CodeType keepsDim) {
-            if (tile instanceof TileType) {
-                boolean keepsDimValue = false;
+            if (tile instanceof TileType tileType) {
+                boolean keepsDimValue;
                 if (keepsDim instanceof ConstantType constantType && constantType.codeType() instanceof PrimitiveType pt && pt.equals(PrimitiveType.BOOLEAN)) {
                     keepsDimValue = (boolean) constantType.value();
-              }
+                } else {
+                    throw new IllegalStateException("keepDims must be a constant for the max operation");
+                }
                 if (index instanceof AxesType(List<CodeType> axes)) {
                     return reduce(tile, keepsDimValue, axes);
-                } else if (index instanceof ConstantType ct ) {
+                } else if (index instanceof ConstantType ct) {
+                    int value = (int) ct.value();
+                    if (value < 0 || value >= tileType.rank()) {
+                        throw new IllegalStateException("Axes is not within the rank of the input tensor for the max operation");
+                    }
                     return reduce(tile, keepsDimValue, List.of(ct));
                 } else {
                     throw new IllegalStateException("Expected an AxesType for the max reduction");
@@ -1606,7 +1617,7 @@ public class TileTransformer {
                 }
                 return new TileType(tensorType.elementType(), reduceShape);
             }
-            throw new IllegalArgumentException("tensor must be of type Constant!");
+            throw new IllegalArgumentException("tile must be of type TileType!");
         }
 
         static CodeType reduce(CodeType tensor, boolean keepDims, List<CodeType> axisValues) {
@@ -1623,20 +1634,20 @@ public class TileTransformer {
             }
 
             // obtain the axis to perform the reduction
-            if (tensor instanceof TileType tensorType) {
+            if (tensor instanceof TileType tileType) {
                 List<Integer> reduceShape = new ArrayList<>();
-                for (int i = 0; i < tensorType.rank(); i++) {
+                for (int i = 0; i < tileType.rank(); i++) {
                     if (!reducesAxes.isEmpty() && !reducesAxes.contains(i)) {
-                        reduceShape.add(tensorType.shape().get(i));
+                        reduceShape.add(tileType.shape().get(i));
                     } else if (keepDims) {
                         // if it is present and keepDim is enabled, then we add one
                         reduceShape.add(1);
                     }
                     // otherwise, we don't add the shape
                 }
-                return new TileType(tensorType.elementType(), reduceShape);
+                return new TileType(tileType.elementType(), reduceShape);
             }
-            throw new IllegalArgumentException("tensor must be of type Constant!");
+            throw new IllegalArgumentException("tile must be of type TileType!");
         }
 
         static CodeType inferConstantType(CodeType codeType) {

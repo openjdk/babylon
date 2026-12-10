@@ -1617,7 +1617,7 @@ public class TestTileAPI {
 
     @Reflect
     public static void testMax(Tensor m, Tensor result) {
-        // Calculate the max values per row from an inpute 2D tensor.
+        // Calculate the max values per row from an input 2D tensor.
         final int bidx = BIDX();
         // shapes, 2x4
         var tile = load(m, index(bidx, 0), shape(2, 4));
@@ -1725,12 +1725,8 @@ public class TestTileAPI {
         // Transform from INT -> Float
         Tile r = max.asType(DType.FLOAT);
 
-        // Reshape the output from 2x1x1 -> 2
-        // In the near future, I think this reshape can be done automatically
-        Tile r2 = reshape(r, shape(2));
-
         // Store the result
-        store(result, 0, r2);
+        store(result, 0, r);
     }
 
     @Reflect
@@ -1763,11 +1759,8 @@ public class TestTileAPI {
         // Transform from INT -> Float
         Tile r = max.asType(DType.FLOAT);
 
-        // In the near future, I think this reshape can be done automatically
-        Tile r2 = reshape(r, shape(1));
-
         // store the result
-        store(result, 0, r2);
+        store(result, 0, r);
     }
 
     @Reflect
@@ -1826,5 +1819,40 @@ public class TestTileAPI {
             }
             HATAsserts.assertEquals(max, output.array(i), 0.001f);
         }
+    }
+
+    @Reflect
+    public static void testMax6(Tensor m, Tensor result) {
+        // This test must fail
+        final int bidx = BIDX();
+        var tile = load(m, index(bidx, 0), shape(2, 4));
+        final var axes = axes(1);
+        // Currently, we do not allow axes to be loaded from another variable.
+        var max = max(tile, axes, true);
+        store(result, index(bidx, 0), max);
+    }
+
+    @Reflect
+    public static void testMax6(ComputeContext computeContext, Tensor2DF32 m, Tensor2DF32 output) {
+        final int rowsPerTile = 2;
+        computeContext.dispatchTile(NDRange.of1D(m.m(), rowsPerTile), () -> testMax6(m, output));
+    }
+
+    @HatTest
+    public void test_hat_tile_39() {
+        // This is not a valid test, since we declare axes before the max call.
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 4;
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, size);
+        Tensor2DF32 output = Tensor2DF32.create(accelerator, size, 1);
+        initRandom(input);
+        try {
+            accelerator.compute((@Reflect Compute) computeContext -> testMax6(computeContext, input, output));
+            HATAsserts.assertTrue(false);
+        } catch (RuntimeException e) {
+            HATAsserts.assertTrue(e.getCause() instanceof IllegalStateException);
+        }
+
     }
 }

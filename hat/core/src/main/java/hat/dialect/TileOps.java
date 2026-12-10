@@ -363,7 +363,7 @@ public class TileOps {
 
     }
 
-    public static class TileIndexOp extends TOp {
+    public static class TileIndexOp extends TOp implements Precedence.Invoke {
         public static final String NAME = "tile.index";
         final int dimension;
 
@@ -393,7 +393,7 @@ public class TileOps {
 
     }
 
-    public static class TileIndicesOp extends TOp {
+    public static class TileIndicesOp extends TOp implements Precedence.Invoke {
         public static final String NAME = "tile.indices";
 
         protected TileIndicesOp(Value... values) {
@@ -414,7 +414,7 @@ public class TileOps {
         }
     }
 
-    public static class TileAxesOp extends TOp {
+    public static class TileAxesOp extends TOp implements Precedence.Invoke {
         public static final String NAME = "tile.axes";
 
         protected TileAxesOp(Value... values) {
