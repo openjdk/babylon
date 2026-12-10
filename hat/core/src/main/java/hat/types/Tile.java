@@ -229,11 +229,23 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
         throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
     }
 
-    public static Tile min(Tile aTile, int axis) {
+    public static Tile min(Tile aTile) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
-    public static int min(final int a, final int b) {
+    public static Tile min(Tile aTile, int axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
+    }
+
+    public static Tile min(Tile aTile, TileAxes axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
+    }
+
+    public static int minimum(final int a, final int b) {
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
+    }
+
+    public static Tile minimum(Tile aTile, Tile bTile) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 

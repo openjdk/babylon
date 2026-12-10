@@ -79,7 +79,7 @@ import static hat.dialect.ArithMathOps.LessThanOp;
 import static hat.dialect.ArithMathOps.MMAOp;
 import static hat.dialect.ArithMathOps.MaxOp;
 import static hat.dialect.ArithMathOps.MaximumOp;
-import static hat.dialect.ArithMathOps.MinOp;
+import static hat.dialect.ArithMathOps.MinimumOp;
 import static hat.dialect.ArithMathOps.OrOp;
 import static hat.dialect.ArithMathOps.PermuteOp;
 import static hat.dialect.ArithMathOps.ReshapeOp;
@@ -1584,42 +1584,47 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return literalIC((tileRank - 1)).cparen();
     }
 
-    private CudaHATKernelBuilder emitReduceMax(MaxOp maxOp) {
+    private CudaHATKernelBuilder emitReduce(Op op, String operation, Consumer<CudaHATKernelBuilder> function) {
         // Three cases for the code gen:
         // Case 1: we reduce all the axis (no input parameters about the axes or keepDims)
-        if (maxOp.operands().size() == 1) {
-            return reduceAllAxes(maxOp.operands(), "max", _ -> tileReduceMax());
+        if (op.operands().size() == 1) {
+            return reduceAllAxes(op.operands(), operation, function);
         }
 
         // Case 2: We reduce specific axes. Due to the CUDA Tile C++ limitation of not having an integral extent for
         // expressing multiple axes along with the max operation, we need to do the max per axes.
-        if (maxOp.operands().get(1).declaringElement() instanceof TileOps.TileAxesOp axesOp && axesOp.operands().size() > 1) {
-            return reduceTileAxesWithFunction(maxOp.operands(), axesOp.operands(), _ -> tileReduceMax());
+        if (op.operands().get(1).declaringElement() instanceof TileOps.TileAxesOp axesOp && axesOp.operands().size() > 1) {
+            return reduceTileAxesWithFunction(op.operands(), axesOp.operands(), function);
         }
 
         // Case 3: We have one axis to reduce from.
-        return tileReduceMax().paren(_ ->
-                recurseResultOrThrow(maxOp.operands().getFirst())
+        function.accept(this);
+        return paren(_ ->
+                recurseResultOrThrow(op.operands().getFirst())
                 .comma().sp()
-                .recurseResultOrThrow(maxOp.operands().get(1))
-                .either(isValueAConstantOp(maxOp.operands().get(1)), _ -> id("_ic"), _ -> self()));
+                .recurseResultOrThrow(op.operands().get(1))
+                .either(isValueAConstantOp(op.operands().get(1)), _ -> id("_ic"), _ -> self()));
     }
 
     @Override
     public CudaHATKernelBuilder maxOp(MaxOp maxOp) {
-        CodeType codeTypeTile = maxOp.operands().getFirst().type();
-        CodeType maxType = maxOp.resultType();
+        return getCudaHATKernelBuilder(maxOp, "max", _ -> tileReduceMax());
+    }
+
+    private CudaHATKernelBuilder getCudaHATKernelBuilder(Op op, String operation, Consumer<CudaHATKernelBuilder> function) {
+        CodeType codeTypeTile = op.operands().getFirst().type();
+        CodeType maxType = op.resultType();
 
         if (codeTypeTile instanceof TileType tileType && maxType instanceof TileType resultType) {
             if (tileType.rank() == resultType.rank()) {
                 // keepDim = true
-                return emitReduceMax(maxOp);
+                return emitReduce(op, operation, function);
             }
             // keepDim = false
             // We need to reshape to the resulting type shape.
             // Thus, we can detect reshape automatically.
-            return reshape().paren( _->
-                    emitReduceMax(maxOp)
+            return reshape().paren(_ ->
+                    emitReduce(op, operation, function)
                             .comma().sp()
                             .tileShape()
                             .brace(_ ->
@@ -1627,6 +1632,11 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         } else {
             throw new IllegalStateException("[CodeGen] Expected a TileType for both the max operation first operand and the max result type");
         }
+    }
+
+    @Override
+    public CudaHATKernelBuilder minOp(ArithMathOps.MinOp minOp) {
+        return getCudaHATKernelBuilder(minOp, "min", _ -> tileReduceMin());
     }
 
     private boolean isValueAConstantOp(Value value) {
@@ -1775,6 +1785,10 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return tileContext().id("reduce_max");
     }
 
+    private CudaHATKernelBuilder tileReduceMin() {
+        return tileContext().id("reduce_min");
+    }
+
     @Override
     public CudaHATKernelBuilder tileMMAOp(MMAOp tileMMAOp) {
         return tileMMA().paren(_ -> commaSpaceSeparated(tileMMAOp.operands(), this::recurseResultOrThrow));
@@ -1786,7 +1800,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
-    public CudaHATKernelBuilder minOp(MinOp minOp) {
+    public CudaHATKernelBuilder minOp(MinimumOp minOp) {
         return tileMin().paren(_ -> commaSpaceSeparated(minOp.operands(), this::recurseResultOrThrow));
     }
 

@@ -36,7 +36,7 @@ import static hat.dialect.ArithMathOps.ArithMathOp;
 import static hat.dialect.ArithMathOps.CDivOp;
 import static hat.dialect.ArithMathOps.ConstantOp;
 import static hat.dialect.ArithMathOps.MMAOp;
-import static hat.dialect.ArithMathOps.MinOp;
+import static hat.dialect.ArithMathOps.MinimumOp;
 import static hat.dialect.ArithMathOps.PermuteOp;
 import static hat.dialect.ArithMathOps.ReshapeOp;
 import static hat.dialect.ArithMathOps.TransposeOp;
@@ -103,7 +103,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T cDivOp(CDivOp cDivOp);
 
-    T minOp(MinOp minOp);
+    T minOp(MinimumOp minOp);
 
     T tileIrangeOp(TileIrangeOp tileIrangeOp);
 
@@ -141,6 +141,8 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T maxOp(MaxOp maxOp);
 
+    T minOp(MinOp minOp);
+
     T maximumOp(MaximumOp maximumOp);
 
     T tileAxesOp(TileAxesOp tileAxesOp);
@@ -161,7 +163,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case TransposeOp tileTransposeOp -> tileTransposeOp(tileTransposeOp);
                 case MMAOp  tileMMAOp -> tileMMAOp(tileMMAOp);
                 case CDivOp cDivOp -> cDivOp(cDivOp);
-                case MinOp minOp -> minOp(minOp);
+                case MinimumOp minOp -> minOp(minOp);
                 case ReshapeOp reshapeOp -> reshapeOp(reshapeOp);
                 case PermuteOp permuteOp -> permuteOp(permuteOp);
                 case LessThanOp lessThanOp -> lessThanOp(lessThanOp);
@@ -169,6 +171,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case AndOp andOp -> andOp(andOp);
                 case OrOp orOp -> orOp(orOp);
                 case MaxOp maxOp -> maxOp(maxOp);
+                case MinOp minOp -> minOp(minOp);
                 case MaximumOp maximumOp -> maximumOp(maximumOp);
                 default -> throw new IllegalStateException("handle nesting of Tile AritmeticMath op " + op);
             }

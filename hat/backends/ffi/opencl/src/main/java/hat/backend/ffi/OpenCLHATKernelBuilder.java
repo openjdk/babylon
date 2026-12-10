@@ -1076,7 +1076,7 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     }
 
     @Override
-    public OpenCLHATKernelBuilder minOp(ArithMathOps.MinOp minOp) {
+    public OpenCLHATKernelBuilder minOp(ArithMathOps.MinimumOp minOp) {
         throw new UnsupportedOperationException("Min Operation is not supported yet.");
     }
 
@@ -1168,6 +1168,11 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     @Override
     public OpenCLHATKernelBuilder maxOp(ArithMathOps.MaxOp maxOp) {
         throw new UnsupportedOperationException("Tile MaxOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder minOp(ArithMathOps.MinOp minOp) {
+        throw new UnsupportedOperationException("Tile MinOp op not supported");
     }
 
     @Override

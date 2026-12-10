@@ -401,27 +401,6 @@ public class ArithMathOps {
         }
     }
 
-    public static class MinOp extends ArithMathOp {
-        public static final String NAME = "arith.min";
-
-        public MinOp(ExternalizedOp def) {
-            super(def);
-        }
-
-        MinOp(MinOp that, CodeContext cc) {
-            super(that, cc);
-        }
-
-        @Override
-        public MinOp transform(CodeContext cc, CodeTransformer ot) {
-            return new MinOp(this, cc);
-        }
-
-        MinOp(CodeType type, Value a, Value b) {
-            super(NAME, type, List.of(a, b));
-        }
-    }
-
     public static class MaxOp extends ArithMathOp {
         public static final String NAME = "arith.max";
 
@@ -447,6 +426,35 @@ public class ArithMathOps {
         }
 
         MaxOp(CodeType type, Value tensor, Value index, Value keepDim) {
+            super(NAME, type, List.of(tensor, index, keepDim));
+        }
+    }
+
+    public static class MinOp extends ArithMathOp {
+        public static final String NAME = "arith.min";
+
+        public MinOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        MinOp(MinOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public MinOp transform(CodeContext cc, CodeTransformer ot) {
+            return new MinOp(this, cc);
+        }
+
+        MinOp(CodeType type, Value tensor, Value index) {
+            super(NAME, type, List.of(tensor, index));
+        }
+
+        MinOp(CodeType type, Value tensor) {
+            super(NAME, type, List.of(tensor));
+        }
+
+        MinOp(CodeType type, Value tensor, Value index, Value keepDim) {
             super(NAME, type, List.of(tensor, index, keepDim));
         }
     }
@@ -494,6 +502,27 @@ public class ArithMathOps {
 
     }
 
+    public static class MinimumOp extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.mininum";
+
+        public MinimumOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        MinimumOp(MinimumOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public MinimumOp transform(CodeContext cc, CodeTransformer ot) {
+            return new MinimumOp(this, cc);
+        }
+
+        MinimumOp(CodeType type, Value a, Value b) {
+            super(NAME, type, List.of(a, b));
+        }
+    }
+
     static Object getDefaultAttributeValue(ExternalizedOp def, String attributeName) {
         return TileOps.getDefaultAttributeValue(def, attributeName);
     }
@@ -520,8 +549,8 @@ public class ArithMathOps {
         return new CDivOp(type, a, b);
     }
 
-    public static MinOp min(CodeType type, Value a, Value b) {
-        return new MinOp(type, a, b);
+    public static MinimumOp minimum(CodeType type, Value a, Value b) {
+        return new MinimumOp(type, a, b);
     }
 
     public static MaxOp max(CodeType type, Value tensor, Value index, Value keepDim) {
@@ -530,6 +559,14 @@ public class ArithMathOps {
 
     public static MaxOp max(CodeType type, Value tensor) {
         return new MaxOp(type, tensor);
+    }
+
+    public static MinOp min(CodeType type, Value tensor) {
+        return new MinOp(type, tensor);
+    }
+
+    public static Op min(CodeType type,  Value tensor, Value axes, Value keepDims) {
+        return new MinOp(type,tensor, axes, keepDims);
     }
 
     public static TrueDivOp truediv(CodeType type, Value a, Value b) {
