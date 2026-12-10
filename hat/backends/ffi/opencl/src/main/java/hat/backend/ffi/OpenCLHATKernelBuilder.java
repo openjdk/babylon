@@ -1164,4 +1164,19 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     public OpenCLHATKernelBuilder orOp(ArithMathOps.OrOp orOp) {
         throw new UnsupportedOperationException("Tile OrOp op not supported");
     }
+
+    @Override
+    public OpenCLHATKernelBuilder maxOp(ArithMathOps.MaxOp maxOp) {
+        throw new UnsupportedOperationException("Tile MaxOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder maximumOp(ArithMathOps.MaximumOp maximumOp) {
+        throw new UnsupportedOperationException("Tile MaximumOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileAxesOp(TileOps.TileAxesOp tileAxesOp) {
+        throw new UnsupportedOperationException("Tile TileAxesOp op not supported");
+    }
 }

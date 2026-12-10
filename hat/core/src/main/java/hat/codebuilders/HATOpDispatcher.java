@@ -24,7 +24,6 @@
  */
 package hat.codebuilders;
 
-import hat.dialect.ArithMathOps;
 import hat.dialect.HATOp;
 import jdk.incubator.code.Op;
 import optkl.codebuilders.BabylonOpDispatcher;
@@ -45,6 +44,7 @@ import static hat.dialect.HATPtrOp.HATPtrLengthOp;
 import static hat.dialect.HATPtrOp.HATPtrLoadOp;
 import static hat.dialect.HATPtrOp.HATPtrStoreOp;
 import static hat.dialect.TileOps.AsTypeOp;
+import static hat.dialect.TileOps.TileAxesOp;
 import static hat.dialect.TileOps.TileNumBlockOp;
 import static hat.dialect.TileOps.GatherOp;
 import static hat.dialect.TileOps.LoadOp;
@@ -139,6 +139,12 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T orOp(OrOp orOp);
 
+    T maxOp(MaxOp maxOp);
+
+    T maximumOp(MaximumOp maximumOp);
+
+    T tileAxesOp(TileAxesOp tileAxesOp);
+
     @Override
     default T recurse(Op op) {
         if (op instanceof HATOp hatOp) {
@@ -162,6 +168,8 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case GreaterThanOp greaterThanOp -> greaterThanOp(greaterThanOp);
                 case AndOp andOp -> andOp(andOp);
                 case OrOp orOp -> orOp(orOp);
+                case MaxOp maxOp -> maxOp(maxOp);
+                case MaximumOp maximumOp -> maximumOp(maximumOp);
                 default -> throw new IllegalStateException("handle nesting of Tile AritmeticMath op " + op);
             }
         } else if (op instanceof TOp tileOps) {
@@ -186,6 +194,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case TileIndicesOp indicesOp -> tileIndicesOp(indicesOp);
                 case AsTypeOp asTypeOp -> asTypeOp(asTypeOp);
                 case TileNumBlockOp tileNumBlockOp -> tileNumBlockOp(tileNumBlockOp);
+                case TileAxesOp tileAxesOp -> tileAxesOp(tileAxesOp);
                 default -> throw new IllegalStateException("handle nesting of Tile TileOps.TOp " + op);
             }
         } else {

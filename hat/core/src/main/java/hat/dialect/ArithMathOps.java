@@ -422,6 +422,35 @@ public class ArithMathOps {
         }
     }
 
+    public static class MaxOp extends ArithMathOp {
+        public static final String NAME = "arith.max";
+
+        public MaxOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        MaxOp(MaxOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public MaxOp transform(CodeContext cc, CodeTransformer ot) {
+            return new MaxOp(this, cc);
+        }
+
+        MaxOp(CodeType type, Value tensor, Value index) {
+            super(NAME, type, List.of(tensor, index));
+        }
+
+        MaxOp(CodeType type, Value tensor) {
+            super(NAME, type, List.of(tensor));
+        }
+
+        MaxOp(CodeType type, Value tensor, Value index, Value keepDim) {
+            super(NAME, type, List.of(tensor, index, keepDim));
+        }
+    }
+
     public static class TrueDivOp extends ArithMathOp {
         public static final String NAME = "arith.truediv";
 
@@ -441,6 +470,28 @@ public class ArithMathOps {
         TrueDivOp(CodeType type, Value a, Value b) {
             super(NAME, type, List.of(a, b));
         }
+    }
+
+    public static class MaximumOp extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.maximum";
+
+        public MaximumOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        MaximumOp(MaximumOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public MaximumOp transform(CodeContext cc, CodeTransformer ot) {
+            return new MaximumOp(this, cc);
+        }
+
+        MaximumOp(CodeType type, Value tileA, Value tileB) {
+            super(NAME, type, List.of(tileA, tileB));
+        }
+
     }
 
     static Object getDefaultAttributeValue(ExternalizedOp def, String attributeName) {
@@ -471,6 +522,14 @@ public class ArithMathOps {
 
     public static MinOp min(CodeType type, Value a, Value b) {
         return new MinOp(type, a, b);
+    }
+
+    public static MaxOp max(CodeType type, Value tensor, Value index, Value keepDim) {
+        return new MaxOp(type, tensor, index, keepDim);
+    }
+
+    public static MaxOp max(CodeType type, Value tensor) {
+        return new MaxOp(type, tensor);
     }
 
     public static TrueDivOp truediv(CodeType type, Value a, Value b) {
@@ -509,6 +568,9 @@ public class ArithMathOps {
         return new OrOp(typeResult, aValue, bValue);
     }
 
+    public static MaximumOp maximum(CodeType type, Value tileA, Value tileB) {
+        return new MaximumOp(type, tileA, tileB);
+    }
 
     private ArithMathOps() {
         /* This utility class should not be instantiated */

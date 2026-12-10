@@ -81,6 +81,10 @@ public class TileOps {
         return new TileIndicesOp(values);
     }
 
+    public static Op axes(Value... values) {
+        return new TileAxesOp(values);
+    }
+
     public static Op shape(Value... values) {
         return new TileShapeOp(values);
     }
@@ -408,6 +412,27 @@ public class TileOps {
         public int dimension() {
             return operands().size();
         }
+    }
+
+    public static class TileAxesOp extends TOp {
+        public static final String NAME = "tile.axes";
+
+        protected TileAxesOp(Value... values) {
+            super(NAME, JavaType.INT, Arrays.stream(values).toList());
+        }
+
+        protected TileAxesOp(TileAxesOp that, CodeContext cc, CodeTransformer ot) {
+            super(that, cc);
+        }
+
+        @Override
+        public TileAxesOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
+            return new TileAxesOp(this, codeContext, codeTransformer);
+        }
+
+        public int dimension() {
+            return operands().size();
+        }
 
     }
 
@@ -577,7 +602,6 @@ public class TileOps {
         public int dimension() {
             return dimension;
         }
-
     }
 
     public static class TileNumOp extends TileContextOp implements Precedence.Invoke {

@@ -50,6 +50,7 @@ import static hat.TileContext.BIDY;
 import static hat.TileContext.BLOCKSX;
 import static hat.TileContext.BLOCKSY;
 import static hat.TileContext.BLOCKSZ;
+import static hat.TileContext.axes;
 import static hat.TileContext.dimMap;
 import static hat.TileContext.gather;
 import static hat.TileContext.index;
@@ -65,6 +66,8 @@ import static hat.types.Tile.ceildiv;
 import static hat.types.Tile.full;
 import static hat.types.Tile.greaterThan;
 import static hat.types.Tile.lessThan;
+import static hat.types.Tile.max;
+import static hat.types.Tile.maximum;
 import static hat.types.Tile.min;
 import static hat.types.Tile.mma;
 import static hat.types.Tile.numTiles;
@@ -856,7 +859,7 @@ public class TestTileAPI {
         // from tile[4, 1, 2] => tile[8]
         // After it gets flatten
         // [ 0, 4, 1, 5, 2, 6, 3, 7 ]
-        // Thus, these are the indexes to check for the output
+        // Thus, these are the axes to check for the output
 
         // Store the final flattened tile into the output tensor buffer
         store(output, pid, flattened);
@@ -1610,7 +1613,218 @@ public class TestTileAPI {
             }
             HATAsserts.assertEquals(expected, output.array(i), 0.001f);
         }
-
     }
 
+    @Reflect
+    public static void testMax(Tensor m, Tensor result) {
+        // Calculate the max values per row from an inpute 2D tensor.
+        final int bidx = BIDX();
+        // shapes, 2x4
+        var tile = load(m, index(bidx, 0), shape(2, 4));
+
+        // output shape: 2x1 since keepDims is set to true
+        var max = max(tile, axes(1), true);
+
+        // store the result per row of the output tensor
+        store(result, index(bidx, 0), max);
+    }
+
+    @Reflect
+    public static void testMax(ComputeContext computeContext, Tensor2DF32 m, Tensor2DF32 output) {
+        final int rowsPerTile = 2;
+        computeContext.dispatchTile(NDRange.of1D(m.m(), rowsPerTile), () -> testMax(m, output));
+    }
+
+    @HatTest
+    public void test_hat_tile_34() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
+        final int size = 4;
+
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, size);
+        Tensor2DF32 output = Tensor2DF32.create(accelerator, size, 1);
+        initRandom(input);
+
+        // Compute max value per row
+        accelerator.compute((@Reflect Compute) computeContext -> testMax(computeContext, input, output));
+
+        for (int i = 0; i < size; i++) {
+            float max = Float.MIN_VALUE;
+            for (int j = 0; j < size; j++) {
+                max = Math.max(max, input.array(i * size + j));
+            }
+            HATAsserts.assertEquals(max, output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testMax2(Tensor m, Tensor result, final int tileSize) {
+        // Calculate the max values per row from an input 2D tensor.
+        final int bidx = BIDX();
+        final int numCols = numTiles(m, 1, shape(tileSize, tileSize));
+
+        // Load the first tile
+        var tile = load(m, index(bidx, 0), shape(tileSize, tileSize));
+
+        // Compute the max for the first tile
+        var max = max(tile, axes(1), true);
+
+        // Reduction of all tiles within the row
+        for (int i = 1; i < numCols; i++) {
+            tile = load(m, index(bidx, i), shape(16, 16));
+            var tempMax = max(tile, axes(1), true);
+            max = maximum(max, tempMax);
+        }
+
+        // store the result per row of the output tensor
+        store(result, index(bidx, 0), max);
+    }
+
+    @Reflect
+    public static void testMax2(ComputeContext computeContext, Tensor2DF32 m, Tensor2DF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(m.m(), tileSize), () -> testMax2(m, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_35() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
+        final int size = 1024;
+        final int size2 = 512;
+        final int tileSize = 16;
+
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, size2);
+        Tensor2DF32 output = Tensor2DF32.create(accelerator, size, 1);
+        initRandom(input);
+
+        // Compute max value per row
+        accelerator.compute((@Reflect Compute) computeContext -> testMax2(computeContext, input, output, tileSize));
+
+        for (int i = 0; i < input.m(); i++) {
+            float max = Float.MIN_VALUE;
+            for (int j = 0; j < input.n(); j++) {
+                max = Math.max(max, input.array(i * input.n() + j));
+            }
+            HATAsserts.assertEquals(max, output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testMax3(Tensor result) {
+        // create a single tile of 8 elements
+        var tile = arange(8);
+
+        // reshape to 2x2x3
+        Tile reshape = reshape(tile, shape(2, 2, 2));
+
+        // Compute the max for axis 1, 2 -> output shape (2, 1, 1)
+        Tile max = max(reshape, axes(1, 2), false);
+
+        // Transform from INT -> Float
+        Tile r = max.asType(DType.FLOAT);
+
+        // Reshape the output from 2x1x1 -> 2
+        // In the near future, I think this reshape can be done automatically
+        Tile r2 = reshape(r, shape(2));
+
+        // Store the result
+        store(result, 0, r2);
+    }
+
+    @Reflect
+    public static void testMax3(ComputeContext computeContext, TensorF32 output) {
+        computeContext.dispatchTile(NDRange.of1D(1, 1), () -> testMax3(output));
+    }
+
+    @HatTest
+    public void test_hat_tile_36() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 2;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> testMax3(computeContext, output));
+        HATAsserts.assertEquals(3, output.array(0), 0.0001f);
+        HATAsserts.assertEquals(7, output.array(1), 0.0001f);
+    }
+
+    @Reflect
+    public static void testMax4(Tensor result) {
+        // create a single tile of 8 elements
+        var tile = arange(8);
+
+        // reshape to 2x4
+        Tile reshape = reshape(tile, shape(2, 4));
+
+        // max the whole tile -> Shape: 1
+        Tile max = max(reshape);
+
+        // Transform from INT -> Float
+        Tile r = max.asType(DType.FLOAT);
+
+        // In the near future, I think this reshape can be done automatically
+        Tile r2 = reshape(r, shape(1));
+
+        // store the result
+        store(result, 0, r2);
+    }
+
+    @Reflect
+    public static void testMax4(ComputeContext computeContext, TensorF32 output) {
+        computeContext.dispatchTile(NDRange.of1D(1, 1), () -> testMax4(output));
+    }
+
+    @HatTest
+    public void test_hat_tile_37() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 1;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> testMax4(computeContext, output));
+        HATAsserts.assertEquals(7, output.array(0), 0.0001f);
+    }
+
+    @Reflect
+    public static void testMax5(Tensor m, Tensor result) {
+        // Calculate the max values per row from an input 2D tensor.
+        final int bidx = BIDX();
+        // shapes, 2x4
+        var tile = load(m, index(bidx, 0), shape(2, 4));
+
+        // output shape: 2x1 since keepDims is set to true
+        var max = max(tile, 1, true);
+
+        // store the result per row of the output tensor
+        store(result, index(bidx, 0), max);
+    }
+
+    @Reflect
+    public static void testMax5(ComputeContext computeContext, Tensor2DF32 m, Tensor2DF32 output) {
+        final int rowsPerTile = 2;
+        computeContext.dispatchTile(NDRange.of1D(m.m(), rowsPerTile), () -> testMax5(m, output));
+    }
+
+    @HatTest
+    public void test_hat_tile_38() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
+        final int size = 4;
+
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, size);
+        Tensor2DF32 output = Tensor2DF32.create(accelerator, size, 1);
+        initRandom(input);
+
+        // Compute max value per row
+        accelerator.compute((@Reflect Compute) computeContext -> testMax5(computeContext, input, output));
+
+        for (int i = 0; i < size; i++) {
+            float max = Float.MIN_VALUE;
+            for (int j = 0; j < size; j++) {
+                max = Math.max(max, input.array(i * size + j));
+            }
+            HATAsserts.assertEquals(max, output.array(i), 0.001f);
+        }
+    }
 }

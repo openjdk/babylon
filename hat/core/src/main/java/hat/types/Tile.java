@@ -27,6 +27,7 @@ package hat.types;
 import hat.DType;
 import hat.DimMap;
 import hat.Shape;
+import hat.TileAxes;
 import hat.buffer.Tensor;
 import jdk.incubator.code.CodeType;
 import optkl.IfaceValue;
@@ -236,8 +237,51 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
-    public static Tile max(Tile tile, int axis) {
+    /**
+     * Performs a max reduction on the input tile for all axes of the tile.
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile max(Tile tile) {
         throw new UnsupportedOperationException("Tile.max is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a max reduction on the input tile for the specified axis. The output
+     * dimensions depends on the {@code keepsDim} flag. If true, it preserves
+     * the number of dimensions from the input tile.
+
+     * @param tile input tile
+     * @param axis axis. Must be within the rank of the input tile.
+     * @param keepDims flag to preserve the dimensions from the input tile.
+     * @return {@link Tile}
+     */
+    public static Tile max(Tile tile, int axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.max is a compiler intrinsic.");
+    }
+
+    /**
+     * Perform a max reduction on the input tile for the specified list of axes.
+     * The output dimensions depends on the {@code keepsDim} flag. If true, it preserves
+     * the number of dimensions from the input tile.
+     *
+     * @param tile input tile
+     * @param axes list of axes
+     * @param keepDims flag to preserve dimensions from the input tile
+     * @return {@link Tile}
+     */
+    public static Tile max(Tile tile, TileAxes axes, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.max is a compiler intrinsic.");
+    }
+
+    /**
+     * Element-wise maximum on two tiles.
+     * @param tileA LHS tile
+     * @param tileB RHS tile
+     * @return {@link Tile}
+     */
+    public static Tile maximum(Tile tileA, Tile tileB) {
+        throw new UnsupportedOperationException("Tile.maximum is a compiler intrinsic.");
     }
 
     /**
