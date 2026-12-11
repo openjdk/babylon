@@ -229,22 +229,61 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
         throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
     }
 
+    /**
+     * Computes the min value of an input Tile. The output is another Tile.
+     * The min reduction is applied to all elements for any given shape/rank.
+     * The output tile does not preserve the input tile rank.
+     * @param aTile input tile
+     * @return {@link Tile}
+     */
     public static Tile min(Tile aTile) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
+    /**
+     * Computes the min value of an input tile for a given axis. The number of dimensions
+     * for the output tile is determined by the keepDims flag. If true, the returned tile
+     * preserves the input dimensions.
+     *
+     * @param aTile input tile.
+     * @param axis axis within the input tile to perform the min reduction
+     * @param keepDims flag to indicate if the output tile preserves the input dimensions.
+     * @return {@link Tile}
+     */
     public static Tile min(Tile aTile, int axis, boolean keepDims) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
+    /**
+     * Computes the min value of an input tile for a given set of axes. The number of dimensions
+     * for the output tile is determined by the keepDims flag. If true, the returned tile
+     * preserves the input dimensions.
+     *
+     * @param aTile input tile.
+     * @param axis list of axes within the input tile to perform the min reduction.
+     * @param keepDims flag to indicate if the output tile preserves the input dimensions.
+     * @return {@link Tile}
+     */
     public static Tile min(Tile aTile, TileAxes axis, boolean keepDims) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
+    /**
+     * Selects the min value between two scalars
+     * @param a
+     * @param b
+     * @return int
+     */
     public static int minimum(final int a, final int b) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
+    /**
+     * Elememtwise minimum operation between two tiles
+     * @param aTile LHS tile
+     * @param bTile RHS tile
+     * @return {@link Tile}
+     */
     public static Tile minimum(Tile aTile, Tile bTile) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
