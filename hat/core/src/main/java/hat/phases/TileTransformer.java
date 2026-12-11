@@ -26,6 +26,7 @@ package hat.phases;
 
 import hat.DType;
 import hat.TileContext;
+import hat.codetypes.AxesType;
 import hat.codetypes.ConstantType;
 import hat.codetypes.DimType;
 import hat.codetypes.IndexType;
@@ -78,7 +79,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.IntBinaryOperator;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -348,10 +348,45 @@ public class TileTransformer {
         }
 
         public Value index(CodeType type, Op.Result result,
+                           CodeType indexAType, Value indexA) {
+            return block.add(TileOps.index(block.context().getValue(indexA)));
+        }
+
+        public Value index(CodeType type, Op.Result result,
                            CodeType indexAType, Value indexA,
                            CodeType indexBType, Value indexB) {
             return block.add(TileOps.index(block.context().getValue(indexA),
                     block.context().getValue(indexB)));
+        }
+
+        public Value index(CodeType type, Op.Result result,
+                           CodeType indexAType, Value indexA,
+                           CodeType indexBType, Value indexB,
+                           CodeType indexCType, Value indexC) {
+            return block.add(TileOps.index(block.context().getValue(indexA),
+                    block.context().getValue(indexB),
+                    block.context().getValue(indexC)));
+        }
+
+        public Value axes(CodeType type, Op.Result result,
+                             CodeType indexAType, Value indexA) {
+            return block.add(TileOps.axes(block.context().getValue(indexA)));
+        }
+
+        public Value axes(CodeType type, Op.Result result,
+                             CodeType indexAType, Value indexA,
+                             CodeType indexBType, Value indexB) {
+            return block.add(TileOps.axes(block.context().getValue(indexA),
+                    block.context().getValue(indexB)));
+        }
+
+        public Value axes(CodeType type, Op.Result result,
+                             CodeType indexAType, Value indexA,
+                             CodeType indexBType, Value indexB,
+                             CodeType indexCType, Value indexC) {
+            return block.add(TileOps.axes(block.context().getValue(indexA),
+                    block.context().getValue(indexB),
+                    block.context().getValue(indexC)));
         }
 
         // 1D Indices
@@ -493,11 +528,70 @@ public class TileTransformer {
             return addOrThrow(type, () -> block.add(ArithMathOps.cdiv(type, block.context().getValue(valA), block.context().getValue(valB))));
         }
 
-        public Value min(CodeType type, Op.Result result,
-                         CodeType typeA, Value valA,
-                         CodeType typeB, Value valB) {
-            return addOrThrow(type, () -> block.add(ArithMathOps.min(type, block.context().getValue(valA), block.context().getValue(valB))));
+        public Value minimum(CodeType type, Op.Result result,
+                         CodeType typeA, Value tileA,
+                         CodeType typeB, Value tileB) {
+            return addOrThrow(type, () -> block.add(
+                    ArithMathOps.minimum(type,
+                            block.context().getValue(tileA),
+                            block.context().getValue(tileB))));
         }
+
+        public Value min(CodeType type, Op.Result result,
+                         CodeType typeTile, Value tile) {
+            return addOrThrow(type, () ->
+                    block.add(ArithMathOps.min(type,
+                            block.context().getValue(tile))));
+        }
+
+        public Value min(CodeType type, Op.Result result,
+                         CodeType typeTile, Value tile,
+                         CodeType typeAxes, Value axes,
+                         CodeType typeKeepDims, Value keepDims) {
+
+            if (axes.declaringElement() instanceof CoreOp.VarAccessOp.VarLoadOp) {
+                throw new IllegalStateException("[Error] Tile.max axes must be passed directly instead of declaring a variable");
+            }
+
+            return addOrThrow(type, () ->
+                    block.add(ArithMathOps.min(type,
+                            block.context().getValue(tile),
+                            block.context().getValue(axes),
+                            block.context().getValue(keepDims))));
+        }
+
+        public Value max(CodeType type, Op.Result result,
+                         CodeType typeTile, Value tile) {
+            return addOrThrow(type, () ->
+                    block.add(ArithMathOps.max(type,
+                            block.context().getValue(tile))));
+        }
+
+        public Value max(CodeType type, Op.Result result,
+                         CodeType typeTile, Value tile,
+                         CodeType typeAxes, Value axes,
+                         CodeType typeKeepDims, Value keepDims) {
+
+            if (axes.declaringElement() instanceof CoreOp.VarAccessOp.VarLoadOp) {
+                throw new IllegalStateException("[Error] Tile.max axes must be passed directly instead of declaring a variable");
+            }
+
+            return addOrThrow(type, () ->
+                    block.add(ArithMathOps.max(type,
+                            block.context().getValue(tile),
+                            block.context().getValue(axes),
+                            block.context().getValue(keepDims))));
+        }
+
+        public Value maximum(CodeType type, Op.Result result,
+                         CodeType typeTileA, Value tileA,
+                         CodeType typeTileB, Value tileB) {
+            return addOrThrow(type, () ->
+                    block.add(ArithMathOps.maximum(type,
+                            block.context().getValue(tileA),
+                            block.context().getValue(tileB))));
+        }
+
 
         public Value truediv(CodeType type, Op.Result result,
                              CodeType typeA, Value tensorA,
@@ -541,9 +635,30 @@ public class TileTransformer {
         }
 
         public Value sum(CodeType typeResult, Op.Result result,
+                         CodeType tileType, Value tile) {
+            return block.add(TileOps.sum(typeResult,
+                    block.context().getValue(tile)));
+        }
+
+        public Value sum(CodeType typeResult, Op.Result result,
                          CodeType tileType, Value tile,
                          CodeType dimensionType, Value dimension) {
-            return block.add(TileOps.sum(typeResult, block.context().getValue(tile), block.context().getValue(dimension)));
+            return block.add(TileOps.sum(typeResult, block.context().getValue(tile),
+                    block.context().getValue(dimension)));
+        }
+
+        public Value sum(CodeType typeResult, Op.Result result,
+                         CodeType tileType, Value tile,
+                         CodeType axesTyle, Value axes,
+                         CodeType keepDimsType, Value keepDims) {
+            if (axes.declaringElement() instanceof CoreOp.VarAccessOp.VarLoadOp) {
+                throw new IllegalStateException("[Error] Tile.max axes must be passed directly instead of declaring a variable");
+            }
+
+            return block.add(TileOps.sum(typeResult,
+                            block.context().getValue(tile),
+                            block.context().getValue(axes),
+                            block.context().getValue(keepDims)));
         }
 
         public Value transpose(CodeType type, Op.Result result,
@@ -1058,8 +1173,8 @@ public class TileTransformer {
             }
             // check
             for (CodeType ct : index) {
-                if (!(ct instanceof PrimitiveType)) {
-                    throw new IllegalArgumentException("Call to TileContext.index() must have primitive values");
+                if (!isValidIndex(ct)) {
+                    throw new IllegalArgumentException("Call to TileContext.index() must have primitive|constant values. Found: " + ct);
                 }
             }
             return new IndexType(index);
@@ -1078,10 +1193,17 @@ public class TileTransformer {
             return new IndicesType(tileIndices);
         }
 
-        private static boolean isTileIndicesValid(CodeType codeType) {
-            return ((codeType instanceof ConstantType ct && ct.codeType().equals(JavaType.INT))
-                    || (codeType instanceof PrimitiveType pt && pt.equals(JavaType.INT))
-                    || (codeType instanceof TileType tileType && tileType.elementType().equals(DType.INT)));
+        public static AxesType axes(CodeType... axes) {
+            if (axes.length == 0) {
+                throw new IllegalArgumentException("Call to TileContext.axes() can't be empty");
+            }
+            // check
+            for (CodeType ct : axes) {
+                if (!isValidIndex(ct)) {
+                    throw new IllegalArgumentException("Call to TileContext.axes() must have primitive|constant values. Found: " + ct);
+                }
+            }
+            return new AxesType(axes);
         }
 
         public static ShapeType shape(CodeType... shape) {
@@ -1133,7 +1255,7 @@ public class TileTransformer {
         public static void store(CodeType ptrTile, CodeType id, CodeType tensor) {
             PtrType ptr = inferPtrType(ptrTile);
             if (tensor instanceof TileType tensorType) {
-                check(ptr.dims().size(), tensorType.shape().size(), "load");
+                check(ptr.dims().size(), tensorType.shape().size(), "store");
             } else {
                 throw new IllegalArgumentException("tensor must be a TileType");
             }
@@ -1170,11 +1292,6 @@ public class TileTransformer {
         public static CodeType ceildiv(CodeType t1, CodeType t2) {
             return DType.INT;
         }
-
-        public static CodeType min(CodeType t1, CodeType t2) {
-            return DType.INT;
-        }
-
 
         public static CodeType numTiles(CodeType ptrTile, CodeType dimension, CodeType tileSize) {
             PtrType ptr = inferPtrType(ptrTile);
@@ -1239,9 +1356,17 @@ public class TileTransformer {
             throw new IllegalArgumentException("tensor must be a tensor type");
         }
 
+
+        public static CodeType sum(CodeType tile) {
+            return reduceWholeTile(tile);
+        }
+
         public static CodeType sum(CodeType tile, ConstantType axis) {
-            // Shape after reduction
             return reduce(inferConstantType(tile), axis);
+        }
+
+        public static CodeType sum(CodeType tile, CodeType axis, CodeType keepDims) {
+            return reduceCodeType(tile, axis, keepDims, "max");
         }
 
         public static CodeType arange(ConstantType sizeType, CodeType type) {
@@ -1414,6 +1539,41 @@ public class TileTransformer {
             return checkTileShapeComparisonOperation(typeA, typeB);
         }
 
+        public static CodeType max(CodeType tile) {
+            return reduceWholeTile(tile);
+        }
+
+        public static CodeType min(CodeType tile) {
+            return reduceWholeTile(tile);
+        }
+
+        public static CodeType max(CodeType tile, CodeType index, CodeType keepsDim) {
+            return reduceCodeType(tile, index, keepsDim, "max");
+        }
+
+        public static CodeType min(CodeType tile, CodeType index, CodeType keepsDim) {
+            return reduceCodeType(tile, index, keepsDim, "min");
+        }
+
+        public static CodeType maximum(CodeType typeA, CodeType typeB) {
+            if (typeA instanceof TileType ttA && typeB instanceof TileType ttB) {
+                return checkTileTypes(ttA, ttB);
+            } else {
+                throw new IllegalStateException("Maximum tile operation must be performed over two input tiles");
+            }
+        }
+
+        public static CodeType minimum(CodeType typeA, CodeType typeB) {
+            return switch (typeA) {
+                case TileType ttA when typeB instanceof TileType ttB -> checkTileTypes(ttA, ttB);
+                case ConstantType c1 when typeB instanceof ConstantType c2 && c1.equals(c2) -> c1.codeType();
+                case PrimitiveType p1 when typeB instanceof ConstantType c2 && c2.codeType().equals(p1) -> p1;
+                case ConstantType c1 when typeB instanceof PrimitiveType p2 && c1.codeType().equals(p2) -> p2;
+                case null, default ->
+                        throw new IllegalStateException("minimum tile operation must be performed over two input tiles, but found: " + typeA + " and " + typeB);
+            };
+        }
+
         static boolean isMMADimensionCompatible(List<Integer> dimA, List<Integer> dimB, List<Integer> dimC) {
             return dimA.size() == 2 && dimA.size() == dimB.size() && dimA.size() == dimC.size();
         }
@@ -1496,12 +1656,42 @@ public class TileTransformer {
 
             if (tensor instanceof TileType tensorType) {
                 List<Integer> reduceShape = new ArrayList<>();
-                for (int i = 0; i < tensorType.shape().size(); i++) {
+                for (int i = 0; i < tensorType.rank(); i++) {
                     reduceShape.add(i == axisValue ? 1 : tensorType.shape().get(i));
                 }
                 return new TileType(tensorType.elementType(), reduceShape);
             }
-            throw new IllegalArgumentException("tensor must be of type Constant!");
+            throw new IllegalArgumentException("tile must be of type TileType!");
+        }
+
+        static CodeType reduce(CodeType tensor, boolean keepDims, List<CodeType> axisValues) {
+            for (CodeType ct : axisValues) {
+                if (!(ct instanceof  ConstantType constant && constant.codeType().equals(DType.INT))) {
+                    throw new IllegalArgumentException("Axis must be of type int");
+                }
+            }
+
+            Set<Integer> reducesAxes = new HashSet<>();
+            for (CodeType ct : axisValues) {
+                ConstantType constant = (ConstantType) ct;
+                reducesAxes.add((Integer) constant.value());
+            }
+
+            // obtain the axis to perform the reduction
+            if (tensor instanceof TileType tileType) {
+                List<Integer> reduceShape = new ArrayList<>();
+                for (int i = 0; i < tileType.rank(); i++) {
+                    if (!reducesAxes.isEmpty() && !reducesAxes.contains(i)) {
+                        reduceShape.add(tileType.shape().get(i));
+                    } else if (keepDims) {
+                        // if it is present and keepDim is enabled, then we add one
+                        reduceShape.add(1);
+                    }
+                    // otherwise, we don't add the shape
+                }
+                return new TileType(tileType.elementType(), reduceShape);
+            }
+            throw new IllegalArgumentException("tile must be of type TileType!");
         }
 
         static CodeType inferConstantType(CodeType codeType) {
@@ -1547,7 +1737,7 @@ public class TileTransformer {
 
         private static void check(int bufferDims, int shapeDim, String op) {
             if (bufferDims != shapeDim) {
-                throw new IllegalArgumentException("Shape dimensions between the memory buffer and shape do not match in the " + op + " operation");
+                throw new IllegalArgumentException("Shape dimensions between the memory buffer and shape do not match in the " + op + " operation: " + bufferDims + " vs " + shapeDim);
             }
         }
 
@@ -1636,5 +1826,47 @@ public class TileTransformer {
             throw new IllegalStateException("[error] bitwise type not supported");
         }
 
+        private static boolean isTileIndicesValid(CodeType codeType) {
+            return ((codeType instanceof ConstantType ct && ct.codeType().equals(JavaType.INT))
+                    || (codeType instanceof PrimitiveType pt && pt.equals(JavaType.INT))
+                    || (codeType instanceof TileType tileType && tileType.elementType().equals(DType.INT)));
+        }
+
+        private static boolean isValidIndex(CodeType codeType) {
+            return (codeType instanceof PrimitiveType || codeType instanceof ConstantType);
+        }
+
+        private static CodeType reduceCodeType(CodeType tile, CodeType index, CodeType keepsDim, String name) {
+            if (tile instanceof TileType tileType) {
+                boolean keepsDimValue;
+                if (keepsDim instanceof ConstantType constantType && constantType.codeType() instanceof PrimitiveType pt && pt.equals(PrimitiveType.BOOLEAN)) {
+                    keepsDimValue = (boolean) constantType.value();
+                } else {
+                    throw new IllegalStateException("keepDims must be a constant for the " + name + " operation");
+                }
+                if (index instanceof AxesType(List<CodeType> axes)) {
+                    return reduce(tile, keepsDimValue, axes);
+                } else if (index instanceof ConstantType ct) {
+                    int value = (int) ct.value();
+                    if (value < 0 || value >= tileType.rank()) {
+                        throw new IllegalStateException("Axes is not within the rank of the input tensor for the  " + name + " operation");
+                    }
+                    return reduce(tile, keepsDimValue, List.of(ct));
+                } else {
+                    throw new IllegalStateException("Expected an AxesType for the  " + name + " reduction");
+                }
+            } else {
+                throw new IllegalStateException(name + ": first parameters must be a tile");
+            }
+        }
+
+        private static CodeType reduceWholeTile(CodeType tile) {
+            if (tile instanceof TileType tt) {
+                // reduce the whole tile
+                return new TileType(tt.elementType(), List.of(1));
+            } else {
+                throw new IllegalStateException("First parameters must be a tile");
+            }
+        }
     }
 }

@@ -176,9 +176,9 @@ public interface TileContext {
 
 
     /**
-     * Provide a list of indexes to be used to load/store tiles.
+     * Provide a list of axes to be used to load/store tiles.
      *
-     * @param index list of indexes
+     * @param index list of axes
      * @return {@link TileIndex}
      */
     static TileIndex index(int...index) {
@@ -194,6 +194,10 @@ public interface TileContext {
         List<List<Integer>> shapes = new ArrayList<>(tileIndices.length);
         shapes.add(List.of());
         return getTileIndices(tileIndices, shapes);
+    }
+
+    static TileAxes axes(int...index) {
+        return new TileAxes(Arrays.stream(index).boxed().toList());
     }
 
     /**

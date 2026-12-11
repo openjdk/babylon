@@ -81,6 +81,10 @@ public class TileOps {
         return new TileIndicesOp(values);
     }
 
+    public static Op axes(Value... values) {
+        return new TileAxesOp(values);
+    }
+
     public static Op shape(Value... values) {
         return new TileShapeOp(values);
     }
@@ -97,8 +101,16 @@ public class TileOps {
         return new TileFullOp(type, shapeValue, initValue);
     }
 
+    public static Op sum(CodeType typeResult, Value tensor) {
+        return new TileSumOp(typeResult, tensor);
+    }
+
     public static Op sum(CodeType typeResult, Value tensor, Value dimension) {
         return new TileSumOp(typeResult, tensor, dimension);
+    }
+
+    public static Op sum(CodeType typeResult, Value tensor, Value axes, Value keepDims) {
+        return new TileSumOp(typeResult, tensor, axes, keepDims);
     }
 
     public static Op zeros(CodeType typeResult, Value... tileShape) {
@@ -359,7 +371,7 @@ public class TileOps {
 
     }
 
-    public static class TileIndexOp extends TOp {
+    public static class TileIndexOp extends TOp implements Precedence.Invoke {
         public static final String NAME = "tile.index";
         final int dimension;
 
@@ -389,7 +401,7 @@ public class TileOps {
 
     }
 
-    public static class TileIndicesOp extends TOp {
+    public static class TileIndicesOp extends TOp implements Precedence.Invoke {
         public static final String NAME = "tile.indices";
 
         protected TileIndicesOp(Value... values) {
@@ -403,6 +415,27 @@ public class TileOps {
         @Override
         public TileIndicesOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
             return new TileIndicesOp(this, codeContext, codeTransformer);
+        }
+
+        public int dimension() {
+            return operands().size();
+        }
+    }
+
+    public static class TileAxesOp extends TOp implements Precedence.Invoke {
+        public static final String NAME = "tile.axes";
+
+        protected TileAxesOp(Value... values) {
+            super(NAME, JavaType.INT, Arrays.stream(values).toList());
+        }
+
+        protected TileAxesOp(TileAxesOp that, CodeContext cc, CodeTransformer ot) {
+            super(that, cc);
+        }
+
+        @Override
+        public TileAxesOp transform(CodeContext codeContext, CodeTransformer codeTransformer) {
+            return new TileAxesOp(this, codeContext, codeTransformer);
         }
 
         public int dimension() {
@@ -577,7 +610,6 @@ public class TileOps {
         public int dimension() {
             return dimension;
         }
-
     }
 
     public static class TileNumOp extends TileContextOp implements Precedence.Invoke {
@@ -608,8 +640,16 @@ public class TileOps {
             return new TileSumOp(this, cc);
         }
 
+        TileSumOp(CodeType tensorType, Value tensor) {
+            super(NAME, tensorType, List.of(tensor));
+        }
+
         TileSumOp(CodeType tensorType, Value tensor, Value dimension) {
             super(NAME, tensorType, List.of(tensor, dimension));
+        }
+
+        TileSumOp(CodeType tensorType, Value tensor, Value dimension, Value keepDims) {
+            super(NAME, tensorType, List.of(tensor, dimension, keepDims));
         }
     }
 
