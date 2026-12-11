@@ -101,8 +101,16 @@ public class TileOps {
         return new TileFullOp(type, shapeValue, initValue);
     }
 
+    public static Op sum(CodeType typeResult, Value tensor) {
+        return new TileSumOp(typeResult, tensor);
+    }
+
     public static Op sum(CodeType typeResult, Value tensor, Value dimension) {
         return new TileSumOp(typeResult, tensor, dimension);
+    }
+
+    public static Op sum(CodeType typeResult, Value tensor, Value axes, Value keepDims) {
+        return new TileSumOp(typeResult, tensor, axes, keepDims);
     }
 
     public static Op zeros(CodeType typeResult, Value... tileShape) {
@@ -632,8 +640,16 @@ public class TileOps {
             return new TileSumOp(this, cc);
         }
 
+        TileSumOp(CodeType tensorType, Value tensor) {
+            super(NAME, tensorType, List.of(tensor));
+        }
+
         TileSumOp(CodeType tensorType, Value tensor, Value dimension) {
             super(NAME, tensorType, List.of(tensor, dimension));
+        }
+
+        TileSumOp(CodeType tensorType, Value tensor, Value dimension, Value keepDims) {
+            super(NAME, tensorType, List.of(tensor, dimension, keepDims));
         }
     }
 

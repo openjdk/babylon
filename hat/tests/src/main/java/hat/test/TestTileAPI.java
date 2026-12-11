@@ -1717,7 +1717,7 @@ public class TestTileAPI {
         // create a single tile of 8 elements
         var tile = arange(8);
 
-        // reshape to 2x2x3
+        // reshape to 2x2x2
         Tile reshape = reshape(tile, shape(2, 2, 2));
 
         // Compute the max for axis 1, 2 -> output shape (2, 1, 1)
@@ -1957,10 +1957,10 @@ public class TestTileAPI {
         // create a single tile of 8 elements
         var tile = arange(8);
 
-        // reshape to 2x2x3
+        // reshape to 2x2x2
         Tile reshape = reshape(tile, shape(2, 2, 2));
 
-        // Compute the min for axis 1, 2 -> output shape (2, 1, 1)
+        // Compute the min for axis 1, 2 -> output shape (2,_)
         Tile minTile = min(reshape, axes(1, 2), false);
 
         // Transform from INT -> Float
@@ -2021,7 +2021,7 @@ public class TestTileAPI {
 
     @Reflect
     public static void testMin5(Tensor m, Tensor result) {
-        // Calculate the max values per row from an input 2D tensor.
+        // Calculate the min values per row from an input 2D tensor.
         final int bidx = BIDX();
         // shapes, 2x4
         var tile = load(m, index(bidx, 0), shape(2, 4));
@@ -2060,5 +2060,139 @@ public class TestTileAPI {
             }
             HATAsserts.assertEquals(minValue, output.array(i), 0.001f);
         }
+    }
+
+    @Reflect
+    public static void testSum1(Tensor m, Tensor result) {
+        // compute the sum within a tile
+        final int bidx = BIDX();
+        // load a tile from first column with shape 2x4
+        var tile = load(m, index(bidx, 0), shape(2, 4));
+        // compute the sum
+        var sumTile = sum(tile);
+        // store the sum for each thread block
+        store(result, bidx, sumTile);
+    }
+
+    @Reflect
+    public static void testSum1(ComputeContext computeContext, Tensor2DF32 m, TensorF32 output, final int rowsPerTile) {
+        computeContext.dispatchTile(NDRange.of1D(m.m(), rowsPerTile), () -> testSum1(m, output));
+    }
+
+    @HatTest
+    public void test_hat_tile_45() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
+        final int size = 4;
+        final int rowsPerTile = 2;
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        initRandom(input);
+
+        // Compute the sum for a tile
+        accelerator.compute((@Reflect Compute) computeContext -> testSum1(computeContext, input, output, rowsPerTile));
+
+        final int numTiles = size / rowsPerTile;
+        for (int i = 0; i < numTiles; i++) {
+            float sum = 0.0f;
+            int r = rowsPerTile * i;
+            // compute sum within the tile (2x4)
+            for (int j = r; j < rowsPerTile + r; j++) {
+                for (int k = 0; k < 4; k++) {
+                    sum += input.array(j * size + k);
+                }
+            }
+            HATAsserts.assertEquals(sum, output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testSum2(Tensor m, Tensor result, final int tileSize) {
+        // Calculate the sum per row from an input 2D tensor.
+        final int bidx = BIDX();
+        final int numCols = numTiles(m, 1, shape(tileSize, tileSize));
+
+        // Load the first tile
+        var tile = load(m, index(bidx, 0), shape(tileSize, tileSize));
+
+        // Compute the min for the first tile
+        var sum = sum(tile, axes(1), true);
+
+        // Reduction of all tiles within the row
+        for (int i = 1; i < numCols; i++) {
+            tile = load(m, index(bidx, i), shape(16, 16));
+            var aux = sum(tile, axes(1), true);
+            sum = add(sum, aux);
+        }
+
+        // store the result per row of the output tensor
+        store(result, index(bidx, 0), sum);
+    }
+
+    @Reflect
+    public static void testSum2(ComputeContext computeContext, Tensor2DF32 m, Tensor2DF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(m.m(), tileSize), () -> testSum2(m, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_46() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+
+        final int size = 1024;
+        final int size2 = 512;
+        final int tileSize = 16;
+
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, size2);
+        Tensor2DF32 output = Tensor2DF32.create(accelerator, size, 1);
+        initRandom(input);
+
+        // Compute the sum value per row of an input tensor
+        accelerator.compute((@Reflect Compute) computeContext -> testSum2(computeContext, input, output, tileSize));
+
+        for (int i = 0; i < input.m(); i++) {
+            float sumValue = 0.0f;
+            for (int j = 0; j < input.n(); j++) {
+                sumValue += input.array(i * input.n() + j);
+            }
+            HATAsserts.assertEquals(sumValue, output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testSum3(Tensor result) {
+        // create a single tile of 8 elements
+        var tile = arange(8);
+
+        // reshape to 2x2x2
+        // [[[0, 1], [2, 3]], [[4, 5], [6, 7]]]
+        Tile reshape = reshape(tile, shape(2, 2, 2));
+
+        // Compute the sum for axis 1, 2 -> output shape (2,)
+        Tile minTile = sum(reshape, axes(1, 2), false);
+        // [6, 22]
+
+        // Transform from INT -> Float
+        Tile r = minTile.asType(DType.FLOAT);
+
+        // Store the result: reshape happens automatically
+        store(result, 0, r);
+    }
+
+    @Reflect
+    public static void testSum3(ComputeContext computeContext, TensorF32 output) {
+        computeContext.dispatchTile(NDRange.of1D(1, 1), () -> testSum3(output));
+    }
+
+    @HatTest
+    public void test_hat_tile_47() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 2;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> testSum3(computeContext, output));
+        HATAsserts.assertEquals(6, output.array(0), 0.0001f);
+        HATAsserts.assertEquals(22, output.array(1), 0.0001f);
     }
 }

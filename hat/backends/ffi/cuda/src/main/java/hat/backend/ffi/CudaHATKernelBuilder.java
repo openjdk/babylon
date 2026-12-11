@@ -1430,11 +1430,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder tileSumOp(TileOps.TileSumOp tileSumOp) {
-        List<Value> operands = tileSumOp.operands();
-        Value tensor = operands.getFirst();
-        Value dimension = operands.get(1);
-        return tileSum().paren(_ ->
-                recurseResultOrThrow(tensor).comma().sp().recurseResultOrThrow(dimension).ic());
+        return getCudaHATKernelBuilder(tileSumOp, "sum", _ -> tileSum());
     }
 
     @Override

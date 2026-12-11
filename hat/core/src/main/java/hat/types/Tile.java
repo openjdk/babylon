@@ -225,7 +225,49 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
         throw new UnsupportedOperationException("Tile.reshape is a compiler intrinsic.");
     }
 
+    /**
+     * Performs a sum reduction on the tile along all axis of the input tile.
+     * @param aTile input tile.
+     * @return {@link Tile}
+     */
+    public static Tile sum(Tile aTile) {
+        throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a sum reduction of the input tile for the given axis. The output tile
+     * does not preserve the dimensions of the input tile.
+     * @param aTile input tile
+     * @param axis axis for the reduction
+     * @return {@link Tile}
+     */
     public static Tile sum(Tile aTile, int axis) {
+        throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a sum reduction on the input tile along the specified axis. The output
+     * dimensions will be preserved if the keepDim flag is set to true.
+     *
+     * @param aTile input tile
+     * @param axis axis for the reduction
+     * @param keepDims flag to indicate if the output tile dimensions will be preserved.
+     * @return {@link Tile}
+     */
+    public static Tile sum(Tile aTile, int axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a sum reduction on the input tile along with all the specified axis.
+     * The output dimensions will be preserved if the keepDim flag is set to true.
+     *
+     * @param aTile input tile
+     * @param axis list of axis to perform the sum reduction over the input tile.
+     * @param keepDims flag to indicate if the output tile dimensions will be preserved.
+     * @return {@link Tile}
+     */
+    public static Tile sum(Tile aTile, TileAxes axis, boolean keepDims) {
         throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
     }
 

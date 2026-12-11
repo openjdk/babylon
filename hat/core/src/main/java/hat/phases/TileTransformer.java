@@ -635,9 +635,30 @@ public class TileTransformer {
         }
 
         public Value sum(CodeType typeResult, Op.Result result,
+                         CodeType tileType, Value tile) {
+            return block.add(TileOps.sum(typeResult,
+                    block.context().getValue(tile)));
+        }
+
+        public Value sum(CodeType typeResult, Op.Result result,
                          CodeType tileType, Value tile,
                          CodeType dimensionType, Value dimension) {
-            return block.add(TileOps.sum(typeResult, block.context().getValue(tile), block.context().getValue(dimension)));
+            return block.add(TileOps.sum(typeResult, block.context().getValue(tile),
+                    block.context().getValue(dimension)));
+        }
+
+        public Value sum(CodeType typeResult, Op.Result result,
+                         CodeType tileType, Value tile,
+                         CodeType axesTyle, Value axes,
+                         CodeType keepDimsType, Value keepDims) {
+            if (axes.declaringElement() instanceof CoreOp.VarAccessOp.VarLoadOp) {
+                throw new IllegalStateException("[Error] Tile.max axes must be passed directly instead of declaring a variable");
+            }
+
+            return block.add(TileOps.sum(typeResult,
+                            block.context().getValue(tile),
+                            block.context().getValue(axes),
+                            block.context().getValue(keepDims)));
         }
 
         public Value transpose(CodeType type, Op.Result result,
@@ -1335,9 +1356,17 @@ public class TileTransformer {
             throw new IllegalArgumentException("tensor must be a tensor type");
         }
 
+
+        public static CodeType sum(CodeType tile) {
+            return reduceWholeTile(tile);
+        }
+
         public static CodeType sum(CodeType tile, ConstantType axis) {
-            // Shape after reduction
             return reduce(inferConstantType(tile), axis);
+        }
+
+        public static CodeType sum(CodeType tile, CodeType axis, CodeType keepDims) {
+            return reduceCodeType(tile, axis, keepDims, "max");
         }
 
         public static CodeType arange(ConstantType sizeType, CodeType type) {
