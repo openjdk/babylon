@@ -772,14 +772,14 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     private CudaHATKernelBuilder decodeTileType(TileType tileType) {
-        CodeType ptr = tileType.elementType();
+        CodeType ptr = tileType.dType();
         return switch (ptr) {
             case PrimitiveType primitiveType -> decodePrimitiveType(primitiveType);
             case PtrType ptrType -> decodePtrType(ptrType);
             case ClassType classType when OpHelper.isAssignable(scopedCodeBuilderContext().lookup(), classType, F16.class) ->
                     half();
             case null, default ->
-                    throw new IllegalStateException("Expected a PrimitiveType|PtrType|ClassType type, but found: " + tileType.elementType().getClass());
+                    throw new IllegalStateException("Expected a PrimitiveType|PtrType|ClassType type, but found: " + tileType.dType().getClass());
         };
     }
 
@@ -1201,7 +1201,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     public CudaHATKernelBuilder declareParam(FuncOpParams.Info param) {
         if (this.isTile) {
             CodeType type = param.parameter.type();
-            return either((type instanceof TileType tt && !(tt.elementType() instanceof PtrType)),
+            return either((type instanceof TileType tt && !(tt.dType() instanceof PtrType)),
                     _ -> tileDeviceKernelDeclaration((TileType) type),
                     _ -> type(type).sp())
                     .either(isCodetypeATileToPtr(type),
@@ -1268,7 +1268,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     private void genTileSize(CodeType resultType, Value ptr) {
         if (resultType instanceof TileType tileType) {
-            CodeType tt = tileType.elementType();
+            CodeType tt = tileType.dType();
             final int rank = tileType.rank();
             if (rank == 1) {
                 generateAlignedReference(ptr).rarrow().id("m");
@@ -1414,7 +1414,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
                 .ltgt(_ -> {
                     cudaTile().ltgt(_ -> {
                         if (tileFullOp.resultType() instanceof TileType tt) {
-                            type(tt.elementType().toString());
+                            type(tt.dType().toString());
                         } else {
                             throw new UnsupportedOperationException("[codegen] tile full operation not supported yet: " + tileFullOp.resultType());
                         }
@@ -1517,7 +1517,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     public CudaHATKernelBuilder asTypeOp(TileOps.AsTypeOp asTypeOp) {
         CodeType elementType = null;
         if (asTypeOp.resultType() instanceof TileType tt) {
-            elementType = tt.elementType();
+            elementType = tt.dType();
         }
         return tileConvOp(elementType, _ -> recurseResultOrThrow(asTypeOp.operands().getFirst()));
     }
@@ -1855,7 +1855,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     private CodeType getTensorElementType(CodeType dType) {
         if (dType instanceof TileType t) {
-            return t.elementType();
+            return t.dType();
         } else {
             throw new IllegalStateException("Expected a TileType as a result of an arange operation");
         }
@@ -1903,12 +1903,12 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     private CudaHATKernelBuilder tileDeclaration(CodeType codeType) {
         cudaTile().ltgt(_ -> {
             if (codeType instanceof TileType tt) {
-                if (tt.elementType().equals(DType.FLOAT)) {
+                if (tt.dType().equals(DType.FLOAT)) {
                     f32Type();
-                } else if (tt.elementType().equals(DType.FLOAT16)) {
+                } else if (tt.dType().equals(DType.FLOAT16)) {
                     half();
                 } else {
-                    type(tt.elementType().toString());
+                    type(tt.dType().toString());
                 }
             } else {
                 throw new UnsupportedOperationException("[codegen] tile full operation not supported yet: " + codeType);
@@ -1973,6 +1973,6 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     private boolean isCodetypeATileToPtr(CodeType type) {
-        return type instanceof TileType tt && tt.elementType() instanceof PtrType;
+        return type instanceof TileType tt && tt.dType() instanceof PtrType;
     }
 }

@@ -105,7 +105,7 @@ public record HATTilesPhase() implements HATPhase {
             Op.Result paramUsage = param.uses().getFirst();
             if (paramUsage.declaringElement() instanceof CoreOp.VarOp varOp) {
 //                if (varOp.resultType().valueType() instanceof PtrType) {
-                if (varOp.resultType().valueType() instanceof TileType tt && tt.elementType() instanceof PtrType) {
+                if (varOp.resultType().valueType() instanceof TileType tt && tt.dType() instanceof PtrType) {
                     tileArgs.add(varOp);
                     opsToProcess.add(varOp);
                 }
