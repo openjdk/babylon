@@ -70,6 +70,20 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import static hat.dialect.ArithMathOps.AddOp;
+import static hat.dialect.ArithMathOps.AndOp;
+import static hat.dialect.ArithMathOps.CDivOp;
+import static hat.dialect.ArithMathOps.ConstantOp;
+import static hat.dialect.ArithMathOps.GreaterThanOp;
+import static hat.dialect.ArithMathOps.LessThanOp;
+import static hat.dialect.ArithMathOps.MMAOp;
+import static hat.dialect.ArithMathOps.MaxOp;
+import static hat.dialect.ArithMathOps.MaximumOp;
+import static hat.dialect.ArithMathOps.MinimumOp;
+import static hat.dialect.ArithMathOps.OrOp;
+import static hat.dialect.ArithMathOps.PermuteOp;
+import static hat.dialect.ArithMathOps.ReshapeOp;
+import static hat.dialect.ArithMathOps.TransposeOp;
 import static hat.phases.HATPhaseUtils.isArrayReference;
 import static hat.phases.HATPhaseUtils.isMathLib;
 import static hat.phases.HATPhaseUtils.isOperandF32;
@@ -1073,7 +1087,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
             case null, default -> throw new IllegalStateException("Tensor load matrix order not detected");
         }
 
-        // Switch indexes when the memory access layout is not in column major
+        // Switch axes when the memory access layout is not in column major
         if (!isColumnMajor) {
             Value tmp = iIndexValue;
             iIndexValue = jIndexValue;
@@ -1151,7 +1165,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         String varA = generateVariableName(INDEX_PREFIX);
         String varB = generateVariableName(INDEX_PREFIX);
 
-        // Switch indexes when the memory access layout is not in column major
+        // Switch axes when the memory access layout is not in column major
         if (!isColumnMajor) {
             Value tmp = iIndex;
             iIndex = jIndex;
@@ -1223,7 +1237,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
-    public CudaHATKernelBuilder tileConstantOp(ArithMathOps.ConstantOp constantOp) {
+    public CudaHATKernelBuilder tileConstantOp(ConstantOp constantOp) {
         if (constantOp.value() instanceof Integer val) {
             return intConst(val);
         }
@@ -1318,7 +1332,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
-    public CudaHATKernelBuilder tileAddOp(ArithMathOps.AddOp tileAddOp) {
+    public CudaHATKernelBuilder tileAddOp(AddOp tileAddOp) {
         return recurseResultOrThrow(tileAddOp.operands().getFirst())
                 .plus()
                 .recurseResultOrThrow(tileAddOp.operands().get(1));
@@ -1416,11 +1430,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder tileSumOp(TileOps.TileSumOp tileSumOp) {
-        List<Value> operands = tileSumOp.operands();
-        Value tensor = operands.getFirst();
-        Value dimension = operands.get(1);
-        return tileSum().paren(_ ->
-                recurseResultOrThrow(tensor).comma().sp().recurseResultOrThrow(dimension).ic());
+        return getCudaHATKernelBuilder(tileSumOp, "sum", _ -> tileSum());
     }
 
     @Override
@@ -1429,7 +1439,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
-    public CudaHATKernelBuilder tileTransposeOp(ArithMathOps.TransposeOp tileTransposeOp) {
+    public CudaHATKernelBuilder tileTransposeOp(TransposeOp tileTransposeOp) {
         return tileTranspose().paren(_ -> recurseResultOrThrow(tileTransposeOp.operands().getFirst()));
     }
 
@@ -1525,31 +1535,130 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
-    public CudaHATKernelBuilder lessThanOp(ArithMathOps.LessThanOp lessThanOp) {
+    public CudaHATKernelBuilder lessThanOp(LessThanOp lessThanOp) {
         return recurseResultOrThrow(lessThanOp.operands().getFirst())
                 .sp().lt().sp()
                 .recurseResultOrThrow(lessThanOp.operands().getLast());
     }
 
     @Override
-    public CudaHATKernelBuilder greaterThanOp(ArithMathOps.GreaterThanOp greaterThanOp) {
+    public CudaHATKernelBuilder greaterThanOp(GreaterThanOp greaterThanOp) {
         return recurseResultOrThrow(greaterThanOp.operands().getFirst())
                 .sp().gt().sp()
                 .recurseResultOrThrow(greaterThanOp.operands().getLast());
     }
 
     @Override
-    public CudaHATKernelBuilder andOp(ArithMathOps.AndOp andOp) {
+    public CudaHATKernelBuilder andOp(AndOp andOp) {
         return recurseResultOrThrow(andOp.operands().getFirst())
                 .sp().ampersand().sp()
                 .parenthesisIfNeeded(andOp, andOp.operands().getLast().asResult().op());
     }
 
     @Override
-    public CudaHATKernelBuilder orOp(ArithMathOps.OrOp orOp) {
+    public CudaHATKernelBuilder orOp(OrOp orOp) {
         return recurseResultOrThrow(orOp.operands().getFirst())
                 .sp().bitwiseOR().sp()
                 .parenthesisIfNeeded(orOp, orOp.operands().getLast().asResult().op());
+    }
+
+    private CudaHATKernelBuilder reduceAllAxes(List<Value> operands, String operation, Consumer<CudaHATKernelBuilder> function) {
+        Value tileValue = operands.getFirst();
+        Op op = (Op) tileValue.declaringElement();
+        int tileRank;
+        if (op.result().type() instanceof TileType tt) {
+            tileRank = tt.rank();
+        } else {
+            throw new IllegalStateException("Expected a tile as first argument for the " + operation + " operation");
+        }
+        for (int i = 0; i < tileRank; i++) {
+            function.accept(this);
+            oparen();
+        }
+        recurseResultOrThrow(operands.getFirst()).comma().sp();
+        IntStream.range(0, tileRank - 1).forEach(i -> literalIC(i).cparen().comma());
+        return literalIC((tileRank - 1)).cparen();
+    }
+
+    private CudaHATKernelBuilder emitReduce(Op op, String operation, Consumer<CudaHATKernelBuilder> function) {
+        // Three cases for the code gen:
+        // Case 1: we reduce all the axis (no input parameters about the axes or keepDims)
+        if (op.operands().size() == 1) {
+            return reduceAllAxes(op.operands(), operation, function);
+        }
+
+        // Case 2: We reduce specific axes. Due to the CUDA Tile C++ limitation of not having an integral extent for
+        // expressing multiple axes along with the max operation, we need to do the max per axes.
+        if (op.operands().get(1).declaringElement() instanceof TileOps.TileAxesOp axesOp && axesOp.operands().size() > 1) {
+            return reduceTileAxesWithFunction(op.operands(), axesOp.operands(), function);
+        }
+
+        // Case 3: We have one axis to reduce from.
+        function.accept(this);
+        return paren(_ ->
+                recurseResultOrThrow(op.operands().getFirst())
+                .comma().sp()
+                .recurseResultOrThrow(op.operands().get(1))
+                .either(isValueAConstantOp(op.operands().get(1)), _ -> id("_ic"), _ -> self()));
+    }
+
+    @Override
+    public CudaHATKernelBuilder maxOp(MaxOp maxOp) {
+        return getCudaHATKernelBuilder(maxOp, "max", _ -> tileReduceMax());
+    }
+
+    private CudaHATKernelBuilder getCudaHATKernelBuilder(Op op, String operation, Consumer<CudaHATKernelBuilder> function) {
+        CodeType codeTypeTile = op.operands().getFirst().type();
+        CodeType maxType = op.resultType();
+
+        if (codeTypeTile instanceof TileType tileType && maxType instanceof TileType resultType) {
+            if (tileType.rank() == resultType.rank()) {
+                // keepDim = true
+                return emitReduce(op, operation, function);
+            }
+            // keepDim = false
+            // We need to reshape to the resulting type shape.
+            // Thus, we can detect reshape automatically.
+            return reshape().paren(_ ->
+                    emitReduce(op, operation, function)
+                            .comma().sp()
+                            .tileShape()
+                            .brace(_ ->
+                                    commaSpaceSeparated(resultType.shape(), this::literalIC)));
+        } else {
+            throw new IllegalStateException("[CodeGen] Expected a TileType for both the max operation first operand and the max result type");
+        }
+    }
+
+    @Override
+    public CudaHATKernelBuilder minOp(ArithMathOps.MinOp minOp) {
+        return getCudaHATKernelBuilder(minOp, "min", _ -> tileReduceMin());
+    }
+
+    private boolean isValueAConstantOp(Value value) {
+        return value.declaringElement() instanceof CoreOp.ConstantOp;
+    }
+
+    private CudaHATKernelBuilder reduceTileAxesWithFunction(List<Value> operandsReduce, List<Value> operandsAxes, Consumer<CudaHATKernelBuilder> function) {
+        for (int i = 0; i < operandsAxes.size(); i++) {
+            function.accept(this);
+            oparen();
+        }
+        recurseResultOrThrow(operandsReduce.getFirst()).comma().sp();
+        for (int i = 0; i < operandsAxes.size() - 1; i++) {
+            recurseResultOrThrow(operandsAxes.get(i)).id("_ic").cparen().comma();
+        }
+        return recurseResultOrThrow(operandsAxes.getLast()).id("_ic").cparen();
+    }
+
+    @Override
+    public CudaHATKernelBuilder maximumOp(MaximumOp maximumOp) {
+        return tileMax().paren(_ -> commaSpaceSeparated(maximumOp.operands(), this::recurseResultOrThrow));
+    }
+
+    @Override
+    public CudaHATKernelBuilder tileAxesOp(TileOps.TileAxesOp tileAxesOp) {
+        return commaSpaceSeparated(tileAxesOp.operands(), v -> recurseResultOrThrow(v).id("_ic"));
     }
 
     // CUDA Tile Constructs
@@ -1668,18 +1777,26 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return tileContext().id("element_cast");
     }
 
+    private CudaHATKernelBuilder tileReduceMax() {
+        return tileContext().id("reduce_max");
+    }
+
+    private CudaHATKernelBuilder tileReduceMin() {
+        return tileContext().id("reduce_min");
+    }
+
     @Override
-    public CudaHATKernelBuilder tileMMAOp(ArithMathOps.MMAOp tileMMAOp) {
+    public CudaHATKernelBuilder tileMMAOp(MMAOp tileMMAOp) {
         return tileMMA().paren(_ -> commaSpaceSeparated(tileMMAOp.operands(), this::recurseResultOrThrow));
     }
 
     @Override
-    public CudaHATKernelBuilder cDivOp(ArithMathOps.CDivOp cDivOp) {
+    public CudaHATKernelBuilder cDivOp(CDivOp cDivOp) {
         return tileCeilDiv().paren(_ -> commaSpaceSeparated(cDivOp.operands(), this::recurseResultOrThrow));
     }
 
     @Override
-    public CudaHATKernelBuilder minOp(ArithMathOps.MinOp minOp) {
+    public CudaHATKernelBuilder minOp(MinimumOp minOp) {
         return tileMin().paren(_ -> commaSpaceSeparated(minOp.operands(), this::recurseResultOrThrow));
     }
 
@@ -1695,7 +1812,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
-    public CudaHATKernelBuilder reshapeOp(ArithMathOps.ReshapeOp reshapeOp) {
+    public CudaHATKernelBuilder reshapeOp(ReshapeOp reshapeOp) {
         List<Value> operands = reshapeOp.operands();
         final Value tensorValue = operands.getFirst();
         final Value shape = operands.getLast();
@@ -1704,7 +1821,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
-    public CudaHATKernelBuilder permuteOp(ArithMathOps.PermuteOp permuteOp) {
+    public CudaHATKernelBuilder permuteOp(PermuteOp permuteOp) {
         List<Value> operands = permuteOp.operands();
         final Value tensorValue = operands.getFirst();
         final Value shape = operands.getLast();
@@ -1724,6 +1841,12 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
                 s32Type().comma().tileShape().ltgt(_ -> {
                     if (sizeValue.type() instanceof ConstantType ct && ct.value() instanceof Integer val) {
                         constant(val.toString());
+                    } else if (sizeValue.type() instanceof PrimitiveType
+                            && sizeValue.declaringElement() instanceof CoreOp.ConstantOp constantOp
+                            && constantOp.value() instanceof Integer i) {
+                        constant(i.toString());
+                    } else {
+                        throw new IllegalStateException("Expected a constant|primitive type, but found" + sizeValue.type());
                     }
                 });
             });

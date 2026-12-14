@@ -329,7 +329,7 @@ public class Main {
         // We use a unique space in shared memory to compute matrices
         // Q, K, V and the intermediate one (S).
         // The way we distinguish the matrices are by using different
-        // indexes.
+        // axes.
         SharedFloatArray sharedArray = SharedFloatArray.createLocal();
         int sQ_index = 0;
         int baseIndex = blockN * headDim;
@@ -473,7 +473,7 @@ public class Main {
         // We use a unique space in shared memory to compute matrices
         // Q, K, V and the intermediate one (S).
         // The way we distinguish the matrices are by using different
-        // indexes.
+        // axes.
         SharedF16Array sharedArray = SharedF16Array.createLocal();
         int sQ_index = 0;
         int baseIndex = blockN * headDim;

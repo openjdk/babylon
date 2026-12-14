@@ -24,7 +24,6 @@
  */
 package hat.codebuilders;
 
-import hat.dialect.ArithMathOps;
 import hat.dialect.HATOp;
 import jdk.incubator.code.Op;
 import optkl.codebuilders.BabylonOpDispatcher;
@@ -37,7 +36,7 @@ import static hat.dialect.ArithMathOps.ArithMathOp;
 import static hat.dialect.ArithMathOps.CDivOp;
 import static hat.dialect.ArithMathOps.ConstantOp;
 import static hat.dialect.ArithMathOps.MMAOp;
-import static hat.dialect.ArithMathOps.MinOp;
+import static hat.dialect.ArithMathOps.MinimumOp;
 import static hat.dialect.ArithMathOps.PermuteOp;
 import static hat.dialect.ArithMathOps.ReshapeOp;
 import static hat.dialect.ArithMathOps.TransposeOp;
@@ -45,6 +44,7 @@ import static hat.dialect.HATPtrOp.HATPtrLengthOp;
 import static hat.dialect.HATPtrOp.HATPtrLoadOp;
 import static hat.dialect.HATPtrOp.HATPtrStoreOp;
 import static hat.dialect.TileOps.AsTypeOp;
+import static hat.dialect.TileOps.TileAxesOp;
 import static hat.dialect.TileOps.TileNumBlockOp;
 import static hat.dialect.TileOps.GatherOp;
 import static hat.dialect.TileOps.LoadOp;
@@ -103,7 +103,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T cDivOp(CDivOp cDivOp);
 
-    T minOp(MinOp minOp);
+    T minOp(MinimumOp minOp);
 
     T tileIrangeOp(TileIrangeOp tileIrangeOp);
 
@@ -139,6 +139,14 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T orOp(OrOp orOp);
 
+    T maxOp(MaxOp maxOp);
+
+    T minOp(MinOp minOp);
+
+    T maximumOp(MaximumOp maximumOp);
+
+    T tileAxesOp(TileAxesOp tileAxesOp);
+
     @Override
     default T recurse(Op op) {
         if (op instanceof HATOp hatOp) {
@@ -155,13 +163,16 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case TransposeOp tileTransposeOp -> tileTransposeOp(tileTransposeOp);
                 case MMAOp  tileMMAOp -> tileMMAOp(tileMMAOp);
                 case CDivOp cDivOp -> cDivOp(cDivOp);
-                case MinOp minOp -> minOp(minOp);
+                case MinimumOp minOp -> minOp(minOp);
                 case ReshapeOp reshapeOp -> reshapeOp(reshapeOp);
                 case PermuteOp permuteOp -> permuteOp(permuteOp);
                 case LessThanOp lessThanOp -> lessThanOp(lessThanOp);
                 case GreaterThanOp greaterThanOp -> greaterThanOp(greaterThanOp);
                 case AndOp andOp -> andOp(andOp);
                 case OrOp orOp -> orOp(orOp);
+                case MaxOp maxOp -> maxOp(maxOp);
+                case MinOp minOp -> minOp(minOp);
+                case MaximumOp maximumOp -> maximumOp(maximumOp);
                 default -> throw new IllegalStateException("handle nesting of Tile AritmeticMath op " + op);
             }
         } else if (op instanceof TOp tileOps) {
@@ -186,6 +197,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case TileIndicesOp indicesOp -> tileIndicesOp(indicesOp);
                 case AsTypeOp asTypeOp -> asTypeOp(asTypeOp);
                 case TileNumBlockOp tileNumBlockOp -> tileNumBlockOp(tileNumBlockOp);
+                case TileAxesOp tileAxesOp -> tileAxesOp(tileAxesOp);
                 default -> throw new IllegalStateException("handle nesting of Tile TileOps.TOp " + op);
             }
         } else {

@@ -27,6 +27,7 @@ package hat.types;
 import hat.DType;
 import hat.DimMap;
 import hat.Shape;
+import hat.TileAxes;
 import hat.buffer.Tensor;
 import jdk.incubator.code.CodeType;
 import optkl.IfaceValue;
@@ -224,20 +225,156 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
         throw new UnsupportedOperationException("Tile.reshape is a compiler intrinsic.");
     }
 
+    /**
+     * Performs a sum reduction on the tile along all axis of the input tile.
+     * @param aTile input tile.
+     * @return {@link Tile}
+     */
+    public static Tile sum(Tile aTile) {
+        throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a sum reduction of the input tile for the given axis. The output tile
+     * does not preserve the dimensions of the input tile.
+     * @param aTile input tile
+     * @param axis axis for the reduction
+     * @return {@link Tile}
+     */
     public static Tile sum(Tile aTile, int axis) {
         throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
     }
 
-    public static Tile min(Tile aTile, int axis) {
+    /**
+     * Performs a sum reduction on the input tile along the specified axis. The output
+     * dimensions will be preserved if the keepDim flag is set to true.
+     *
+     * @param aTile input tile
+     * @param axis axis for the reduction
+     * @param keepDims flag to indicate if the output tile dimensions will be preserved.
+     * @return {@link Tile}
+     */
+    public static Tile sum(Tile aTile, int axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a sum reduction on the input tile along with all the specified axis.
+     * The output dimensions will be preserved if the keepDim flag is set to true.
+     *
+     * @param aTile input tile
+     * @param axis list of axis to perform the sum reduction over the input tile.
+     * @param keepDims flag to indicate if the output tile dimensions will be preserved.
+     * @return {@link Tile}
+     */
+    public static Tile sum(Tile aTile, TileAxes axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.sum is a compiler intrinsic.");
+    }
+
+    /**
+     * Computes the min value of an input Tile. The output is another Tile.
+     * The min reduction is applied to all elements for any given shape/rank.
+     * The output tile does not preserve the input tile rank.
+     * @param aTile input tile
+     * @return {@link Tile}
+     */
+    public static Tile min(Tile aTile) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
-    public static int min(final int a, final int b) {
+    /**
+     * Computes the min value of an input tile for a given axis. The number of dimensions
+     * for the output tile is determined by the keepDims flag. If true, the returned tile
+     * preserves the input dimensions.
+     *
+     * @param aTile input tile.
+     * @param axis axis within the input tile to perform the min reduction
+     * @param keepDims flag to indicate if the output tile preserves the input dimensions.
+     * @return {@link Tile}
+     */
+    public static Tile min(Tile aTile, int axis, boolean keepDims) {
         throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
     }
 
-    public static Tile max(Tile tile, int axis) {
+    /**
+     * Computes the min value of an input tile for a given set of axes. The number of dimensions
+     * for the output tile is determined by the keepDims flag. If true, the returned tile
+     * preserves the input dimensions.
+     *
+     * @param aTile input tile.
+     * @param axis list of axes within the input tile to perform the min reduction.
+     * @param keepDims flag to indicate if the output tile preserves the input dimensions.
+     * @return {@link Tile}
+     */
+    public static Tile min(Tile aTile, TileAxes axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
+    }
+
+    /**
+     * Selects the min value between two scalars
+     * @param a
+     * @param b
+     * @return int
+     */
+    public static int minimum(final int a, final int b) {
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
+    }
+
+    /**
+     * Elememtwise minimum operation between two tiles
+     * @param aTile LHS tile
+     * @param bTile RHS tile
+     * @return {@link Tile}
+     */
+    public static Tile minimum(Tile aTile, Tile bTile) {
+        throw new UnsupportedOperationException("Tile.min is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a max reduction on the input tile for all axes of the tile.
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile max(Tile tile) {
         throw new UnsupportedOperationException("Tile.max is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs a max reduction on the input tile for the specified axis. The output
+     * dimensions depends on the {@code keepsDim} flag. If true, it preserves
+     * the number of dimensions from the input tile.
+
+     * @param tile input tile
+     * @param axis axis. Must be within the rank of the input tile.
+     * @param keepDims flag to preserve the dimensions from the input tile.
+     * @return {@link Tile}
+     */
+    public static Tile max(Tile tile, int axis, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.max is a compiler intrinsic.");
+    }
+
+    /**
+     * Perform a max reduction on the input tile for the specified list of axes.
+     * The output dimensions depends on the {@code keepsDim} flag. If true, it preserves
+     * the number of dimensions from the input tile.
+     *
+     * @param tile input tile
+     * @param axes list of axes
+     * @param keepDims flag to preserve dimensions from the input tile
+     * @return {@link Tile}
+     */
+    public static Tile max(Tile tile, TileAxes axes, boolean keepDims) {
+        throw new UnsupportedOperationException("Tile.max is a compiler intrinsic.");
+    }
+
+    /**
+     * Element-wise maximum on two tiles.
+     * @param tileA LHS tile
+     * @param tileB RHS tile
+     * @return {@link Tile}
+     */
+    public static Tile maximum(Tile tileA, Tile tileB) {
+        throw new UnsupportedOperationException("Tile.maximum is a compiler intrinsic.");
     }
 
     /**
