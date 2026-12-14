@@ -36,6 +36,12 @@ import java.util.Objects;
  */
 public record PtrType(CodeType rType, List<Integer> dims) implements HAType {
 
+
+    public PtrType {
+        // make dims immutable
+        dims = List.copyOf(dims);
+    }
+
     @Override
     public ExternalizedCodeType externalize() {
         return ExternalizedCodeType.of("tilePtrType", List.of(rType.externalize()));
@@ -44,6 +50,21 @@ public record PtrType(CodeType rType, List<Integer> dims) implements HAType {
     @Override
     public String toString() {
         return externalize().toString();
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {return true;}
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        final PtrType other = (PtrType) obj;
+        return Objects.equals(this.rType, other.rType) && this.rank() == other.rank();
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(rType, rank());
     }
 
     public int rank() {
