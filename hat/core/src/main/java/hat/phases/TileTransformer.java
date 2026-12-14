@@ -1241,8 +1241,8 @@ public class TileTransformer {
         public static TileType load(CodeType ptrTile, CodeType dimension, CodeType shape) {
             PtrType ptr = inferPtrType(ptrTile);
             if (shape instanceof ShapeType shapeType) {
-                check(ptr.dims().size(), shapeType.list().size(), "load");
-                return new TileType(ptr.rType(), shapeType.list());
+                check(ptr.dims().size(), shapeType.shapes().size(), "load");
+                return new TileType(ptr.rType(), shapeType.shapes());
             } else if (shape instanceof ConstantType constantType) {
                 check(ptr.dims().size(), 1, "load");
                 return new TileType(ptr.rType(), List.of((Integer) constantType.value()));
@@ -1308,7 +1308,7 @@ public class TileTransformer {
             if (tileSize instanceof ShapeType shapeType) {
                 // Compute the num tiles as constant value
                 // using the input shape
-                List<Integer> list = shapeType.list();
+                List<Integer> list = shapeType.shapes();
                 Integer tensorSize = list.get(dimAccess);
                 int val = ptr.dims().get(dimAccess);
                 return new ConstantType(DType.INT, val / tensorSize);
@@ -1325,7 +1325,7 @@ public class TileTransformer {
         public static CodeType full(CodeType shapeCodeType, CodeType value) {
             CodeType codeType = inferConstantType(shapeCodeType);
             if (codeType instanceof ShapeType shapeType) {
-                return new TileType(DType.FLOAT, shapeType.list());
+                return new TileType(DType.FLOAT, shapeType.shapes());
             } else if (codeType instanceof ConstantType constantType && constantType.value() instanceof Integer i) {
                 return new TileType(DType.FLOAT, List.of(i));
             } else {
@@ -1419,7 +1419,7 @@ public class TileTransformer {
             var dims = inferReshapeDims(reshapeDims);
             if (tensor instanceof TileType tensorType) {
                 List<Integer> shape = tensorType.shape();
-                List<Integer> newShape = dims.list();
+                List<Integer> newShape = dims.shapes();
                 int originalShape = shape.stream().reduce(1, (a, b) -> a * b);
                 int newShapeSize = newShape.stream().reduce(1, (a, b) -> a * b);
                 if (originalShape != newShapeSize) {
@@ -1435,7 +1435,7 @@ public class TileTransformer {
             var permuteShape = inferDims(reshapeDims);
             if (tensor instanceof TileType tensorType) {
                 List<Integer> shape = tensorType.shape();
-                List<Integer> permuteList = permuteShape.list();
+                List<Integer> permuteList = permuteShape.dims();
                 List<Integer> resultShape = new ArrayList<>();
                 Set<Integer> check = new HashSet<>();
                 if (shape.size() != permuteList.size()) {
@@ -1487,7 +1487,7 @@ public class TileTransformer {
             if (pointerTensor instanceof TileType tt && tt.dType() instanceof PtrType ptrType && index instanceof TileType tileType) {
                 return new TileType(ptrType.rType(), tileType.shape());
             } else if (pointerTensor instanceof TileType tt && tt.dType() instanceof PtrType ptrType && index instanceof IndicesType indicesType) {
-                List<CodeType> indices = indicesType.indices();
+                List<CodeType> indices = indicesType.indexes();
                 // The list size must be equal to the rank ptr
                 if (ptrType.rank() != indices.size()) {
                     throw new IllegalStateException("Tensor rank must be equal to indices size");
@@ -1751,14 +1751,14 @@ public class TileTransformer {
 
         private static CodeType tileConstructValidation(CodeType shape) {
             if (shape instanceof ShapeType shapeType) {
-                return new TileType(DType.FLOAT, shapeType.list());
+                return new TileType(DType.FLOAT, shapeType.shapes());
             }
             throw new IllegalArgumentException("Tile operation, first argument expected to be of type ShapeType but found : " + shape.getClass());
         }
 
         private static CodeType tileConstructValidation(CodeType shape, CodeType dType) {
             if (shape instanceof ShapeType shapeType && dType instanceof ConstantType ct && ct.value() instanceof CodeType codeType) {
-                return new TileType(codeType, shapeType.list());
+                return new TileType(codeType, shapeType.shapes());
             }
             throw new IllegalArgumentException("Tile operation, first argument expected to be of type ShapeType but found : " + shape.getClass());
         }

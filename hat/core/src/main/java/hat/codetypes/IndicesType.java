@@ -30,7 +30,6 @@ import jdk.incubator.code.extern.ExternalizedCodeType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 
 public record IndicesType(List<CodeType> indexes) implements HAType {
 
@@ -50,10 +49,6 @@ public record IndicesType(List<CodeType> indexes) implements HAType {
     @Override
     public String toString() {
         return externalize().toString();
-    }
-
-    public List<CodeType> indices() {
-        return indexes;
     }
 
 }

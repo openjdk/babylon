@@ -26,9 +26,7 @@ package hat.codetypes;
 
 import jdk.incubator.code.extern.ExternalizedCodeType;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -50,10 +48,6 @@ public record ShapeType(List<Integer> shapes) implements HAType {
         return shapes.stream()
                 .map(shape -> (Integer) shape.value())
                 .toList();
-    }
-
-    public List<Integer> list() {
-        return shapes;
     }
 
     @Override

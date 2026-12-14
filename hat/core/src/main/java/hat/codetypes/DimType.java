@@ -28,7 +28,6 @@ import jdk.incubator.code.extern.ExternalizedCodeType;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -38,21 +37,13 @@ import java.util.stream.Collectors;
 public record DimType(List<Integer> dims) implements HAType {
 
     public DimType(ConstantType ...dims) {
-        this(list(Arrays.stream(dims).toList()));
+        this(dims(Arrays.stream(dims).toList()));
     }
 
-    public int dimensions() {
-        return dims.size();
-    }
-
-    public static List<Integer> list(List<ConstantType> shapes) {
+    public static List<Integer> dims(List<ConstantType> shapes) {
         return shapes.stream()
                 .map(shape -> (Integer) shape.value())
                 .toList();
-    }
-
-    public List<Integer> list() {
-        return dims;
     }
 
     @Override
