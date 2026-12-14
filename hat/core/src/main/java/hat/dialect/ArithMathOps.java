@@ -104,7 +104,7 @@ public class ArithMathOps {
             } else if (codeType.equals(JavaType.DOUBLE) && value instanceof Number n) {
                 return n.doubleValue();
             } else if (codeType instanceof TileType tt) {
-                return processConstantValue(tt.elementType(), value);
+                return processConstantValue(tt.dType(), value);
             }
             throw new UnsupportedOperationException("Unsupported constant type and value: " + codeType + " " + value);
         }

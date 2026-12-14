@@ -32,34 +32,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-public final class IndicesType implements HAType {
-
-    private final List<CodeType> indexes;
+public record IndicesType(List<CodeType> indexes) implements HAType {
 
     public IndicesType(CodeType ...indexes) {
-        this.indexes = Arrays.stream(indexes).toList();
-    }
-
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj) {
-            return true;
-        }
-        if (obj == null || getClass() != obj.getClass()) {
-            return false;
-        }
-        IndicesType that = (IndicesType) obj;
-        if (indexes.size() != that.indexes.size()) {
-            return false;
-        }
-        boolean eq = true;
-        for (int i = 0; i < indexes.size(); i++) {
-            if (!Objects.equals(indexes.get(i), that.indexes.get(i))) {
-                eq = false;
-                break;
-            }
-        }
-        return eq;
+        this(Arrays.stream(indexes).toList());
     }
 
     @Override
@@ -69,11 +45,6 @@ public final class IndicesType implements HAType {
             externalizedTypes.add(new ExternalizedCodeType("i" + index, List.of()));
         }
         return ExternalizedCodeType.of("indices", externalizedTypes);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(indexes);
     }
 
     @Override

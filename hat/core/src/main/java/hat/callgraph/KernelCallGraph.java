@@ -188,10 +188,10 @@ public class KernelCallGraph implements LookupCarrier {
         CodeType ct;
         switch (kernelArgument) {
             case hat.buffer.Tensor t -> ct = switch (t) {
-                case TensorF16 tf16 -> new TileType(new PtrType(DType.FLOAT16, tf16.m()), List.of(tf16.m()));
-                case Tensor2DF16 tf162D -> new TileType(new PtrType(DType.FLOAT16, tf162D.m(), tf162D.n()), List.of(tf162D.m(), tf162D.n()));
-                case TensorF32 tf32 -> new TileType(new PtrType(DType.FLOAT, tf32.m()), List.of(tf32.m()));
-                case Tensor2DF32 tf322D -> new TileType(new PtrType(DType.FLOAT, tf322D.m(), tf322D.n()), List.of(tf322D.m(), tf322D.n()));
+                case TensorF16 tf16 -> new TileType(new PtrType(DType.FLOAT16, List.of(tf16.m())), List.of(tf16.m()));
+                case Tensor2DF16 tf162D -> new TileType(new PtrType(DType.FLOAT16, List.of(tf162D.m(), tf162D.n())), List.of(tf162D.m(), tf162D.n()));
+                case TensorF32 tf32 -> new TileType(new PtrType(DType.FLOAT, List.of(tf32.m())), List.of(tf32.m()));
+                case Tensor2DF32 tf322D -> new TileType(new PtrType(DType.FLOAT, List.of(tf322D.m(), tf322D.n())), List.of(tf322D.m(), tf322D.n()));
                 default -> throw new UnsupportedOperationException("Unsupported I/O parameter type: " + kernelArgument.getClass());
             };
             case null, default -> throw new UnsupportedOperationException("Unsupported I/O parameter type: " + kernelArgument.getClass());

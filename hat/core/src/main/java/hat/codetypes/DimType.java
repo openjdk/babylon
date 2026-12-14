@@ -35,21 +35,19 @@ import java.util.stream.Collectors;
  * Internal Type to the TypeInterpreter for providing/passing through the
  * dimensions after a permute operation.
  */
-public final class DimType implements HAType {
-
-    private final List<Integer> dims;
+public record DimType(List<Integer> dims) implements HAType {
 
     public DimType(ConstantType ...dims) {
-        this.dims = list(Arrays.stream(dims).toList());
+        this(list(Arrays.stream(dims).toList()));
     }
 
     public int dimensions() {
         return dims.size();
     }
 
-    public List<Integer> list(List<ConstantType> shapes) {
+    public static List<Integer> list(List<ConstantType> shapes) {
         return shapes.stream()
-                .map(shape -> (Integer) shape.value)
+                .map(shape -> (Integer) shape.value())
                 .toList();
     }
 
@@ -61,19 +59,6 @@ public final class DimType implements HAType {
     public ExternalizedCodeType externalize() {
         List<ExternalizedCodeType> externalizedTypes = dims.stream().map(s -> new ExternalizedCodeType("s" + s, List.of())).collect(Collectors.toList());
         return ExternalizedCodeType.of("dim", externalizedTypes);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.dims);
-    }
-
-    @Override
-    public boolean equals(Object obj) {
-        if (obj == this) { return true; }
-        if (obj == null || obj.getClass() != DimType.class) { return false; }
-        DimType other = (DimType) obj;
-        return Objects.equals(this.dims, other.dims);
     }
 
     @Override
