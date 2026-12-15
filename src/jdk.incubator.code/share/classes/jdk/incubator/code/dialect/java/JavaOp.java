@@ -3483,71 +3483,139 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
         }
 
         /**
-         * Find the index of the body that represent the default label. The default label is modeled as a body
-         * with no parameter and yield a true value.
-         *
-         * @return the index of the default label if present, -1 otherwise.
-        * */
-        public int findDefLabelIdx() {
+         * {@return an {@link Optional} containing the default case, or an empty {@link Optional} if absent}
+         */
+        public Optional<Case> defCase() {
             for (int i = 0; i < bodies.size(); i += 2) {
                 if (isDefaultLabel(bodies.get(i))) {
-                    return i;
+                    return Optional.of(new Case(bodies.get(i), bodies.get(i + 1)));
                 }
             }
-            return -1;
+            return Optional.empty();
         }
 
         /**
-         * Find the index of the body that represent the null label. The null label is modeled as a body
-         * that yield the value of comparing the target against the null value.
-         *
-         * @return the index of the null label if present, -1 otherwise.
-         * */
-        public int findNullLabelIdx() {
+         * {@return an {@link Optional} containing the null case, or an empty {@link Optional} if absent}
+         */
+        public Optional<Case> nullCase() {
             for (int i = 0; i < bodies.size(); i += 2) {
                 if (isNullLabel(bodies.get(i))) {
-                    return i;
+                    return Optional.of(new Case(bodies.get(i), bodies.get(i + 1)));
                 }
             }
-            return -1;
+            return Optional.empty();
+        }
+
+        /**
+         * {@return the list of cases this switch operation has}
+         */
+        public List<Case> cases() {
+            List<Case> cases = new ArrayList<>();
+            for (int i = 0; i < bodies.size(); i += 2) {
+                cases.add(new Case(bodies.get(i), bodies.get(i + 1)));
+            }
+            return cases;
+        }
+
+        /**
+         * A case in a switch operation.
+         * @param predicate the predicate body for the case
+         * @param action the action body for the case
+        * */
+        public record Case(Body predicate, Body action) {}
+
+        private record Cases(List<Case> list) {
+            static Cases of(List<Body> bodies) {
+                List<Case> casesList = new ArrayList<>();
+                for (int i = 0; i < bodies.size(); i += 2) {
+                    casesList.add(new Case(bodies.get(i), bodies.get(i + 1)));
+                }
+                return new Cases(casesList);
+            }
+
+            Optional<Case> nextCase(Case c) {
+                int i = list.indexOf(c);
+                if (i == list.size() - 1) {
+                    return Optional.empty();
+                }
+                return Optional.of(list.get(i + 1));
+            }
+
+            Optional<Case> nextNormalCaseInc(Case c) {
+                // if c qualifies as normal case, return it
+                while (isDefCase(c) || isNullCase(c)) {
+                    Optional<Case> nc = nextCase(c);
+                    if (nc.isEmpty()) {
+                        return Optional.empty();
+                    } else {
+                        c = nc.get();
+                    }
+                }
+                return Optional.of(c);
+            }
+
+            Optional<Case> nextNormalCaseExc(Case c) {
+                Optional<Case> nc = nextCase(c);
+                if (nc.isEmpty()) {
+                    return Optional.empty();
+                }
+                return nextNormalCaseInc(nc.get());
+            }
+
+            Optional<Case> firstNormalCase() {
+                return list.isEmpty() ? Optional.empty() : nextNormalCaseInc(list.getFirst());
+            }
+
+            Optional<Case> defCase() {
+                return list.stream().filter(c -> isDefaultLabel(c.predicate)).findFirst();
+            }
+
+            Optional<Case> nullCase() {
+                return list.stream().filter(c -> isNullLabel(c.predicate)).findFirst();
+            }
+
+            boolean isDefCase(Case c) {
+                return defCase().filter(dc -> dc.equals(c)).isPresent();
+            }
+
+            boolean isNullCase(Case c) {
+                return nullCase().filter(nc -> nc.equals(c)).isPresent();
+            }
         }
 
         @Override
         public Block.Builder lower(Block.Builder b, BiFunction<Block.Builder, Op, Block.Builder> inherited) {
+            Cases cases = Cases.of(bodies);
             // map bodies to blocks
-            List<Block.Builder> blocks = new ArrayList<>();
-            int defLabelIdx = findDefLabelIdx();
-            int nullLabelIdx = findNullLabelIdx();
+            Map<Body, Block.Builder> blocks = new HashMap<>();
             Value selectorExpression = b.context().getValue(operands().getFirst());
             boolean selectorCanBeNull = !(selectorExpression.type() instanceof PrimitiveType);
             // decide which label will use the incoming block
             // if selector can be null the incoming block will be used for null check
-            int reuseIdx = -1;
             if (!selectorCanBeNull) {
-                int i = 0;
-                if (i == defLabelIdx) {
-                    i += 2;
-                    if (i > bodies.size() - 1) { // sw has default only
-                        i = defLabelIdx + 1;
+                Optional<Case> opt = cases.firstNormalCase();
+                if (opt.isEmpty()) {
+                    if (!cases.list.isEmpty()) {
+                        // switch has one case and that's default
+                        blocks.put(cases.list.getFirst().action, b);
                     }
-                }
-                reuseIdx = i;
-            }
-            for (int i = 0; i < bodies.size(); i++) {
-                if (i == defLabelIdx || i == nullLabelIdx) {
-                    blocks.add(null);
-                } else if (i == reuseIdx) {
-                    blocks.add(b);
                 } else {
-                    blocks.add(b.block());
+                    blocks.put(opt.get().predicate, b);
                 }
+            }
+            for (Case c : cases.list) {
+                if (cases.isDefCase(c) || cases.isNullCase(c)) {
+                    blocks.putIfAbsent(c.predicate, null);
+                } else {
+                    blocks.putIfAbsent(c.predicate, b.block());
+                }
+                blocks.putIfAbsent(c.action, b.block());
             }
 
             // setup for fallthrough
-            for (int i = 1; i < bodies.size() - 2; i += 2) {
-                Body actionBody = bodies().get(i);
-                Block.Builder nextActionBlock = blocks.get(i + 2);
-                BranchTarget.setBranchTarget(b.context(), actionBody, null, nextActionBlock);
+            for (Case c : cases.list) {
+                cases.nextCase(c)
+                        .ifPresent(nc -> BranchTarget.setBranchTarget(b.context(), c.action, null, blocks.get(nc.action)));
             }
 
             boolean hasYieldStatements = hasYieldStatements();
@@ -3587,41 +3655,39 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             // null check
             if (selectorCanBeNull) {
                 Block.Builder nullAction;
-                if (nullLabelIdx != -1) {
-                    nullAction = blocks.get(nullLabelIdx + 1);
+                Optional<Case> nullCase = cases.nullCase();
+                if (nullCase.isPresent()) {
+                    nullAction = blocks.get(nullCase.get().action);
                 } else {
                     nullAction = b.block();
                     nullAction.add(throw_(nullAction.add(new_(MethodRef.constructor(NullPointerException.class)))));
                 }
-                Block.Builder noMatch = nextPredicate(0, blocks, exit, defLabelIdx, nullLabelIdx);
-
+                Block.Builder noMatch = nextPredicate(cases, null, blocks, exit);
                 Result cnull = b.add(constant(selectorExpression.type(), null));
                 Result p = b.add(eq(selectorExpression, cnull));
                 b.add(conditionalBranch(p, nullAction.reference(), noMatch.reference()));
             }
 
             // lower predicates
-            for (int i = 0; i < bodies.size(); i += 2) {
-                if (i == defLabelIdx || i == nullLabelIdx) {
+            for (Case c : cases.list) {
+                if (cases.isDefCase(c) || cases.isNullCase(c)) {
                     continue;
                 }
-                Body predBody = bodies.get(i);
-                Block.Builder predBlock = blocks.get(i);
-                Block.Builder actionBlock = blocks.get(i + 1);
-                Block.Builder noMatch = nextPredicate(i + 2, blocks, exit, defLabelIdx, nullLabelIdx);
-                ControlFlowBooleanExpressionOp.lowerBooleanBody(predBlock, predBody, List.of(selectorExpression),
+                Block.Builder predBlock = blocks.get(c.predicate);
+                Block.Builder actionBlock = blocks.get(c.action);
+                Block.Builder noMatch = nextPredicate(cases, c, blocks, exit);
+                ControlFlowBooleanExpressionOp.lowerBooleanBody(predBlock, c.predicate, List.of(selectorExpression),
                         new ControlFlowBooleanExpressionOp.ConditionalBranchContinuation(actionBlock.reference(),
                                 noMatch.reference()), inherited);
             }
 
             // lower actions
-            for (int i = 1; i < bodies.size(); i += 2) {
-                Body actionBody = bodies.get(i);
-                Block.Builder actionBlock = blocks.get(i);
+            for (Case c : cases.list) {
+                Block.Builder actionBlock = blocks.get(c.action);
                 if (isBooleanExpression) {
-                    ControlFlowBooleanExpressionOp.lowerBooleanBody(actionBlock, actionBody, List.of(), continuation, inherited);
+                    ControlFlowBooleanExpressionOp.lowerBooleanBody(actionBlock, c.action, List.of(), continuation, inherited);
                 } else {
-                    actionBlock.transformBody(actionBody, List.of(), loweringTransformer(inherited,
+                    actionBlock.transformBody(c.action, List.of(), loweringTransformer(inherited,
                             (block, op) -> switch (op) {
                                 case CoreOp.YieldOp yop -> {
                                     List<Value> args = yop.yieldValue() == null
@@ -3637,18 +3703,16 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             return exit;
         }
 
-        Block.Builder nextPredicate(int startPos, List<Block.Builder> blocks, Block.Builder exit, int defLabelIdx,
-                                    int nullLabelIdx) {
-            // look for the next predicate starting from the position indicated by startPos param
-            // this logic is needed when lowering a predicate body
+        private Block.Builder nextPredicate(Cases cases, Case c, Map<Body, Block.Builder> blocks, Block.Builder exit) {
+            // this logic is needed when lowering a case predicate body
             // more specifically when lowering the yield of the boolean value to cond_branch %p action_block next_predicate
-            int i = startPos;
-            while (i == defLabelIdx || i == nullLabelIdx) {
-                i += 2;
-            }
-            if (i > bodies.size() - 1) {
-                if (defLabelIdx != -1) {
-                    return blocks.get(defLabelIdx + 1);
+
+            // c == null means we want the first normal case
+            Optional<Case> nc = c == null ? cases.firstNormalCase() : cases.nextNormalCaseExc(c);
+            if (nc.isEmpty()) {
+                Optional<Case> defCase = cases.defCase();
+                if (defCase.isPresent()) {
+                    return blocks.get(defCase.get().action);
                 } else if (this instanceof SwitchStatementOp) {
                     return exit;
                 } else {
@@ -3657,7 +3721,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                     return block;
                 }
             } else {
-                return blocks.get(i);
+                return blocks.get(nc.get().predicate);
             }
         }
     }
