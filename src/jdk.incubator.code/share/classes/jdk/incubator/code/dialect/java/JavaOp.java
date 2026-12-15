@@ -3461,12 +3461,10 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             defCase = Optional.empty();
             nullCase = Optional.empty();
             for (int i = 0; i < bodies.size(); i += 2) {
-                Body pred = bodies.get(i);
-                Body action = bodies.get(i + 1);
-                Case c = new Case(pred, action);
-                if (defCase.isEmpty() && isDefaultLabel(pred)) {
+                Case c = new Case(bodies.get(i), bodies.get(i + 1));
+                if (defCase.isEmpty() && isDefaultLabel(c.predicate)) {
                     defCase = Optional.of(c);
-                } else if (nullCase.isEmpty() && isNullLabel(pred)) {
+                } else if (nullCase.isEmpty() && isNullLabel(c.pr)) {
                     nullCase = Optional.of(c);
                 }
                 cases.add(c);
@@ -3499,11 +3497,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             return bodies;
         }
 
-        boolean hasYieldStatements() {
-            return this.elements().anyMatch(
-                    e -> e instanceof JavaOp.YieldOp yop && yop.targetsOrAttemptsToExit(this));
-        }
-
         /**
          * {@return an {@link Optional} containing the default case, or an empty {@link Optional} if absent}
          */
@@ -3531,6 +3524,8 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
          * @param action the action body for the case
         * */
         public record Case(Body predicate, Body action) {}
+
+        // Utilities for the lowering
 
         private Optional<Case> nextCase(Case c) {
             int i = cases.indexOf(c);
@@ -3571,6 +3566,11 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         private boolean isNullCase(Case c) {
             return nullCase.filter(nc -> nc.equals(c)).isPresent();
+        }
+
+        boolean hasYieldStatements() {
+            return this.elements().anyMatch(
+                    e -> e instanceof JavaOp.YieldOp yop && yop.targetsOrAttemptsToExit(this));
         }
 
         @Override

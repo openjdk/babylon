@@ -28,7 +28,6 @@ import jdk.incubator.code.Op;
 import jdk.incubator.code.Value;
 import jdk.incubator.code.dialect.core.CoreOp;
 import jdk.incubator.code.dialect.java.JavaOp;
-import jdk.incubator.code.dialect.java.JavaOp.SwitchOp;
 import jdk.incubator.code.dialect.java.JavaType;
 import jdk.incubator.code.dialect.java.MethodRef;
 
@@ -62,7 +61,7 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
                 // ensuring the body of the lambda op is interpreted using the JavaHighInterpreter;
                 yield executeLambdaOp(o, e, LAMBDA_BODY_INTERPRETER.bindTo(this));
             }
-            case SwitchOp o -> executeSwitchOp(o, e);
+            case JavaOp.SwitchOp o -> executeSwitchOp(o, e);
             case JavaOp.ConditionalAndOp o -> executeConditionalAndOp(o, e);
             case JavaOp.ConditionalOrOp o -> executeConditionalOrOp(o, e);
             case JavaOp.PatternOps.MatchOp o -> executePatternMatchOp(o, e);
@@ -217,7 +216,7 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
 
     }
 
-    static boolean casePatternPresent(SwitchOp op) {
+    static boolean casePatternPresent(JavaOp.SwitchOp op) {
         for (int i = 0; i < op.bodies().size(); i += 2) {
             Body label = op.bodies().get(i);
             if (isPatternLabel(label)) {
@@ -244,12 +243,12 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         }
     }
 
-    private OpEffect executeAction(SwitchOp op, SwitchOp.Case c, Env e) {
+    private OpEffect executeAction(JavaOp.SwitchOp op, JavaOp.SwitchOp.Case c, Env e) {
         int i = op.cases().indexOf(c);
         if (i == -1) {
             throw new InterpreterException("Case not part of the SwitchOp");
         }
-        ListIterator<SwitchOp.Case> iterator = op.cases().listIterator(i);
+        ListIterator<JavaOp.SwitchOp.Case> iterator = op.cases().listIterator(i);
         while (iterator.hasNext()) {
             TerminatingOpEffect effect = executeBody(iterator.next().action(), List.of(), e);
             switch (effect.terminatingOp()) {
@@ -269,11 +268,11 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         throw new InternalError("Should not reach here");
     }
 
-    private OpEffect executeSwitchOp(SwitchOp op, Env e) {
+    private OpEffect executeSwitchOp(JavaOp.SwitchOp op, Env e) {
         List<Value> operands = op.operands();
         Value sel = operands.get(0);
-        Optional<SwitchOp.Case> nullCase = op.nullCase();
-        Optional<SwitchOp.Case> defCase = op.defCase();
+        Optional<JavaOp.SwitchOp.Case> nullCase = op.nullCase();
+        Optional<JavaOp.SwitchOp.Case> defCase = op.defCase();
         if (e.valueOf(sel) == null) {
             if (nullCase.isPresent()) {
                 return executeAction(op, nullCase.get(), e);
@@ -282,8 +281,8 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
             }
         }
 
-        SwitchOp.Case matchingCase = null;
-        for (SwitchOp.Case c : op.cases()) {
+        JavaOp.SwitchOp.Case matchingCase = null;
+        for (JavaOp.SwitchOp.Case c : op.cases()) {
             if (defCase.filter(dc -> dc.equals(c)).isPresent() || nullCase.filter(nc -> nc.equals(c)).isPresent()) {
                 continue;
             }
