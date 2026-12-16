@@ -3365,8 +3365,8 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
     public abstract static sealed class SwitchOp extends AbstractOp
             implements JavaOp, Op.Nested, Op.Lowerable
             permits SwitchStatementOp, SwitchExpressionOp {
-        private Optional<Case> defCase;
-        private Optional<Case> nullCase;
+        private Case defCase;
+        private Case nullCase;
         private List<Case> cases;
 
         SwitchOp(SwitchOp that, CodeContext cc, CodeTransformer ct) {
@@ -3459,22 +3459,22 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         private void initCases(List<Body> bodies) {
             cases = new ArrayList<>();
-            defCase = Optional.empty();
-            nullCase = Optional.empty();
+            defCase = null;
+            nullCase = null;
             for (int i = 0; i < bodies.size(); i += 2) {
                 Body pred = bodies.get(i);
                 Body action = bodies.get(i + 1);
                 CaseKind kind = CaseKind.of(pred);
                 // only consider the first def case and first null case
-                if ((kind.equals(CaseKind.DEFAULT) && defCase.isPresent()) ||
-                        (kind.equals(CaseKind.NULL) && nullCase.isPresent())) {
+                if ((kind.equals(CaseKind.DEFAULT) && defCase != null) ||
+                        (kind.equals(CaseKind.NULL) && nullCase != null)) {
                     kind = CaseKind.OTHER;
                 }
                 Case c = new Case(pred, action, kind);
-                if (defCase.isEmpty() && c.isDefCase()) {
-                    defCase = Optional.of(c);
-                } else if (nullCase.isEmpty() && c.isNullCase()) {
-                    nullCase = Optional.of(c);
+                if (defCase == null && c.isDefCase()) {
+                    defCase = c;
+                } else if (nullCase == null && c.isNullCase()) {
+                    nullCase = c;
                 }
                 cases.add(c);
             }
@@ -3489,14 +3489,14 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
          * {@return an {@link Optional} containing the default case, or an empty {@link Optional} if absent}
          */
         public Optional<Case> defCase() {
-            return defCase;
+            return Optional.ofNullable(defCase);
         }
 
         /**
          * {@return an {@link Optional} containing the null case, or an empty {@link Optional} if absent}
          */
         public Optional<Case> nullCase() {
-            return nullCase;
+            return Optional.ofNullable(nullCase);
         }
 
         /**
