@@ -3462,35 +3462,22 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             defCase = Optional.empty();
             nullCase = Optional.empty();
             for (int i = 0; i < bodies.size(); i += 2) {
-                Case c = new Case(bodies.get(i), bodies.get(i + 1));
-                if (defCase.isEmpty() && isDefaultLabel(c.predicate)) {
+                Body pred = bodies.get(i);
+                Body action = bodies.get(i + 1);
+                CaseKind kind = CaseKind.of(pred);
+                // only consider the first def case and first null case
+                if ((kind.equals(CaseKind.DEFAULT) && defCase.isPresent()) ||
+                        (kind.equals(CaseKind.NULL) && nullCase.isPresent())) {
+                    kind = CaseKind.NORMAL;
+                }
+                Case c = new Case(pred, action, kind);
+                if (defCase.isEmpty() && c.isDefCase()) {
                     defCase = Optional.of(c);
-                } else if (nullCase.isEmpty() && isNullLabel(c.predicate)) {
+                } else if (nullCase.isEmpty() && c.isNullCase()) {
                     nullCase = Optional.of(c);
                 }
                 cases.add(c);
             }
-        }
-
-        static boolean isNullLabel(Body labelBody) {
-            //@@@ when op pattern matching is ready, we can use it
-            return labelBody != null &&
-                    labelBody.blocks().size() == 1 &&
-                    labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yieldOp &&
-                    yieldOp.yieldValue() instanceof Result opr &&
-                    opr.op() instanceof EqOp eqOp &&
-                    eqOp.operands().stream().anyMatch(v -> v instanceof Result r && r.op() instanceof ConstantOp cop
-                            && cop.value() == null);
-        }
-
-        static boolean isDefaultLabel(Body labelBody) {
-            return labelBody != null &&
-                    labelBody.blocks().size() == 1 &&
-                    labelBody.entryBlock().parameters().isEmpty() &&
-                    labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yop &&
-                    yop.yieldValue().declaringElement() instanceof ConstantOp cop &&
-                    cop.resultType().equals(BOOLEAN) &&
-                    cop.value() instanceof Boolean trueValue && trueValue;
         }
 
         @Override
@@ -3523,8 +3510,63 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
          * A case in a switch operation.
          * @param predicate the predicate body for the case
          * @param action the action body for the case
-        * */
-        public record Case(Body predicate, Body action) {}
+         * @param kind the kind for the case
+         */
+        public record Case(Body predicate, Body action, CaseKind kind) {
+            /**
+             * {@return whether this case is default case}
+             */
+            public boolean isDefCase() {
+                return kind == CaseKind.DEFAULT;
+            }
+
+            /**
+             * {@return whether this case is null case}
+             */
+            public boolean isNullCase() {
+                return kind == CaseKind.NULL;
+            }
+        }
+
+        /**
+         * The kind of switch operation case.
+         */
+        public enum CaseKind {
+            /** Normal case. */
+            NORMAL,
+            /** Default case. */
+            DEFAULT,
+            /** Null case. */
+            NULL;
+
+            /**
+             * {@return the kind of the predicate body}
+             */
+            static CaseKind of(Body pred) {
+                return isDef(pred) ? DEFAULT : isNull(pred) ? NULL : NORMAL;
+            }
+
+            static boolean isNull(Body pred) {
+                //@@@ when op pattern matching is ready, we can use it
+                return pred != null &&
+                        pred.blocks().size() == 1 &&
+                        pred.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yieldOp &&
+                        yieldOp.yieldValue() instanceof Result opr &&
+                        opr.op() instanceof EqOp eqOp &&
+                        eqOp.operands().stream().anyMatch(v -> v instanceof Result r && r.op() instanceof ConstantOp cop
+                                && cop.value() == null);
+            }
+
+            static boolean isDef(Body pred) {
+                return pred != null &&
+                        pred.blocks().size() == 1 &&
+                        pred.entryBlock().parameters().isEmpty() &&
+                        pred.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yop &&
+                        yop.yieldValue().declaringElement() instanceof ConstantOp cop &&
+                        cop.resultType().equals(BOOLEAN) &&
+                        cop.value() instanceof Boolean trueValue && trueValue;
+            }
+        }
 
         // Utilities for the lowering
 
@@ -3538,7 +3580,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         private Optional<Case> nextNormalCaseInc(Case c) {
             // if c qualifies as normal case, return it
-            while (isDefCase(c) || isNullCase(c)) {
+            while (c.isDefCase() || c.isNullCase()) {
                 Optional<Case> nc = nextCase(c);
                 if (nc.isEmpty()) {
                     return Optional.empty();
@@ -3559,14 +3601,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         private Optional<Case> firstNormalCase() {
             return cases.isEmpty() ? Optional.empty() : nextNormalCaseInc(cases.getFirst());
-        }
-
-        private boolean isDefCase(Case c) {
-            return defCase.filter(dc -> dc.equals(c)).isPresent();
-        }
-
-        private boolean isNullCase(Case c) {
-            return nullCase.filter(nc -> nc.equals(c)).isPresent();
         }
 
         boolean hasYieldStatements() {
@@ -3594,7 +3628,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 }
             }
             for (Case c : cases) {
-                if (isDefCase(c) || isNullCase(c)) {
+                if (c.isDefCase() || c.isNullCase()) {
                     blocks.putIfAbsent(c.predicate, null);
                 } else {
                     blocks.putIfAbsent(c.predicate, b.block());
@@ -3660,7 +3694,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
             // lower predicates
             for (Case c : cases) {
-                if (isDefCase(c) || isNullCase(c)) {
+                if (c.isDefCase() || c.isNullCase()) {
                     continue;
                 }
                 Block.Builder predBlock = blocks.get(c.predicate);

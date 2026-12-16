@@ -283,7 +283,7 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
 
         JavaOp.SwitchOp.Case matchingCase = null;
         for (JavaOp.SwitchOp.Case c : op.cases()) {
-            if (defCase.filter(dc -> dc.equals(c)).isPresent() || nullCase.filter(nc -> nc.equals(c)).isPresent()) {
+            if (c.isDefCase() || c.isNullCase()) {
                 continue;
             }
             TerminatingOpEffect effect = executeBody(c.predicate(), e.valuesOf(operands), e);
