@@ -28,6 +28,7 @@ import hat.KernelContext;
 import hat.TileContext;
 import hat.buffer.*;
 import hat.callgraph.KernelCallGraph;
+import hat.callgraph.MethodCallDag;
 import hat.codetypes.TileType;
 import hat.device.NonMappableIface;
 import hat.dialect.HATPtrOp;
@@ -431,11 +432,9 @@ public abstract class C99HATKernelBuilder<T extends C99HATKernelBuilder<T>> exte
             } else if (funcOp.body().yieldType() instanceof TileType) {
                 functionDeclaration((TileType) funcOp.body().yieldType(), funcOp);
             }
-            parenNlIndented(_ ->
-                    commaNlSeparated(
-                            new FuncOpParams(funcOp).list(),
-                            this::declareParam
-                    )
+            var params = new FuncOpParams(funcOp).list();
+            parenNlIndented(_ -> implicitKernelParams(!params.isEmpty())
+                    .commaNlSeparated(params, this::declareParam)
             );
 
             braceNlIndented(_ ->
@@ -448,20 +447,28 @@ public abstract class C99HATKernelBuilder<T extends C99HATKernelBuilder<T>> exte
         return self();
     }
 
+    protected T implicitKernelParams(boolean hasExplicitParams) {
+        return self();
+    }
+
+    protected T implicitKernelArgs(boolean hasExplicitArgs) {
+        return self();
+    }
+
     public final T kernelEntrypoint() {
         nl();
-        scopedCodeBuilderContext().funcScope(scopedCodeBuilderContext().funcOp(), () ->
+        scopedCodeBuilderContext().funcScope(scopedCodeBuilderContext().funcOp(), () -> {
+                var params = scopedCodeBuilderContext().paramTable.list();
                 kernelDeclaration(scopedCodeBuilderContext().funcOp())
-                        .parenNlIndented(_ -> commaNlSeparated(
-                                scopedCodeBuilderContext().paramTable.list(),
-                                this::declareParam)
+                        .parenNlIndented(_ -> implicitKernelParams(!params.isEmpty())
+                                .commaNlSeparated(params, this::declareParam)
                         )
                         .braceNlIndented(_ -> nlSeparated(
                                         OpHelper.Statement.statements(scopedCodeBuilderContext().funcOp().bodies().getFirst().entryBlock()),
                                         this::statement
                                 )
-                        )
-        );
+                        );
+        });
         return self();
     }
 
@@ -1013,15 +1020,26 @@ public abstract class C99HATKernelBuilder<T extends C99HATKernelBuilder<T>> exte
         return self();
     }
 
+    private boolean isKernelMethodCall(Invoke invoke) {
+        return kernelCallGraph.callDag.rankOrdered.stream()
+                .anyMatch(m -> m instanceof MethodCallDag.OtherMethodCall
+                        && invoke.op().invokeReference().equals(m.methodRef()));
+    }
+
     private void generateFunctionCall(Invoke invoke) {
-        funcName(invoke.op()).paren(_ ->
-                commaSpaceSeparated(invoke.op().operands(),
-                        op -> {
-                            if (op instanceof Op.Result result) {
-                                recurse(result.op());
-                            }
-                        })
-        );
+        var operands = invoke.op().operands();
+        boolean passImplicitArgs = isKernelMethodCall(invoke);
+        funcName(invoke.op()).paren(_ -> {
+            if (passImplicitArgs) {
+                implicitKernelArgs(!operands.isEmpty());
+            }
+            commaSpaceSeparated(operands,
+                    op -> {
+                        if (op instanceof Op.Result result) {
+                            recurse(result.op());
+                        }
+                    });
+        });
     }
 
     private VarTable.HATOpAttribute getDeviceRegion(CoreOp.VarOp varOp) {

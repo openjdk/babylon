@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2024, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -225,6 +225,9 @@ void CudaBackend::CudaQueue::dispatch(DispatchContext *dispatchContext, Compilat
         std::cout << "dispatch()  thread=" << thread_id << " != " << streamCreationThread << std::endl;
     }
 
+    cudaKernel->argslist[0] = static_cast<void *>(&dispatchContext->gsx);
+    cudaKernel->argslist[1] = static_cast<void *>(&dispatchContext->gsy);
+    cudaKernel->argslist[2] = static_cast<void *>(&dispatchContext->gsz);
 
     const auto status = cuLaunchKernel(cudaKernel->function, //
                                        blocksPerGridX, blocksPerGridY, blocksPerGridZ, //

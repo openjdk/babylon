@@ -237,6 +237,22 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
+    protected CudaHATKernelBuilder implicitKernelParams(boolean hasExplicitParams) {
+        return type("int").sp().id("__hat_gsx").comma().nl()
+                .type("int").sp().id("__hat_gsy").comma().nl()
+                .type("int").sp().id("__hat_gsz")
+                .when(hasExplicitParams, _ -> comma().nl());
+    }
+
+    @Override
+    protected CudaHATKernelBuilder implicitKernelArgs(boolean hasExplicitArgs) {
+        return id("__hat_gsx").comma().sp()
+                .id("__hat_gsy").comma().sp()
+                .id("__hat_gsz")
+                .when(hasExplicitArgs, _ -> comma().sp());
+    }
+
+    @Override
     public CudaHATKernelBuilder defines() {
         return self()
                 .hashDefine("HAT_CUDA")
@@ -253,9 +269,9 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
                 .hashDefine("HAT_LIX", _ -> threadIdxX())
                 .hashDefine("HAT_LIY", _ -> threadIdxY())
                 .hashDefine("HAT_LIZ", _ -> threadIdxZ())
-                .hashDefine("HAT_GSX", _ -> gridDimX().asterisk().HAT_LSX())
-                .hashDefine("HAT_GSY", _ -> gridDimY().asterisk().HAT_LSY())
-                .hashDefine("HAT_GSZ", _ -> gridDimZ().asterisk().HAT_LSZ())
+                .hashDefine("HAT_GSX", _ -> id("__hat_gsx"))
+                .hashDefine("HAT_GSY", _ -> id("__hat_gsy"))
+                .hashDefine("HAT_GSZ", _ -> id("__hat_gsz"))
                 .hashDefine("HAT_LSX", _ -> blockDimX())
                 .hashDefine("HAT_LSY", _ -> blockDimY())
                 .hashDefine("HAT_LSZ", _ -> blockDimZ())
