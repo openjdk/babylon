@@ -522,12 +522,6 @@ public class TileTransformer {
             return addOrThrow(type, () -> block.add(ArithMathOps.cdiv(type, block.context().getValue(tensorA), block.context().getValue(tensorB))));
         }
 
-        public Value ceildiv(CodeType type, Op.Result result,
-                             CodeType typeA, Value valA,
-                             CodeType typeB, Value valB) {
-            return addOrThrow(type, () -> block.add(ArithMathOps.cdiv(type, block.context().getValue(valA), block.context().getValue(valB))));
-        }
-
         public Value minimum(CodeType type, Op.Result result,
                          CodeType typeA, Value tileA,
                          CodeType typeB, Value tileB) {
@@ -592,11 +586,12 @@ public class TileTransformer {
                             block.context().getValue(tileB))));
         }
 
-
         public Value truediv(CodeType type, Op.Result result,
                              CodeType typeA, Value tensorA,
                              CodeType typeB, Value tensorB) {
-            return addOrThrow(type, () -> block.add(ArithMathOps.truediv(type, block.context().getValue(tensorA), block.context().getValue(tensorB))));
+            return addOrThrow(type, () -> block.add(ArithMathOps.truediv(type,
+                    block.context().getValue(tensorA),
+                    block.context().getValue(tensorB))));
         }
 
         public Value numTiles(CodeType type, Op.Result result,
@@ -787,6 +782,26 @@ public class TileTransformer {
                          CodeType aType, Value aValue,
                          CodeType bType, Value bValue) {
             return block.add(ArithMathOps.or(typeResult,
+                    block.context().getValue(aValue),
+                    block.context().getValue(bValue)));
+        }
+
+        public Value exp(CodeType typeResult, Op.Result result,
+                        CodeType tileType, Value tile) {
+            return block.add(ArithMathOps.exp(typeResult, block.context().getValue(tile)));
+        }
+
+        public Value exp2(CodeType typeResult, Op.Result result,
+                         CodeType tileType, Value tile) {
+            return block.add(ArithMathOps.exp2(typeResult, block.context().getValue(tile)));
+        }
+
+        public Value where(CodeType typeResult, Op.Result result,
+                           CodeType condType, Value cond,
+                           CodeType aType, Value aValue,
+                           CodeType bType, Value bValue) {
+            return block.add(TileOps.where(typeResult,
+                    block.context().getValue(cond),
                     block.context().getValue(aValue),
                     block.context().getValue(bValue)));
         }
@@ -1289,7 +1304,7 @@ public class TileTransformer {
             return binary(inferConstantType(t1), inferConstantType(t2));
         }
 
-        public static CodeType ceildiv(CodeType t1, CodeType t2) {
+        public static CodeType cdiv(CodeType t1, CodeType t2) {
             return DType.INT;
         }
 
@@ -1391,6 +1406,7 @@ public class TileTransformer {
             // We use the start and end when building the new code tree (transform)
             return arange(sizeType, dType);
         }
+
 
         public static CodeType binary(CodeType a, CodeType b) {
             if (a instanceof TileType ta && b instanceof TileType tb) {
@@ -1574,6 +1590,44 @@ public class TileTransformer {
             };
         }
 
+        public static CodeType exp(CodeType tile) {
+            if (tile instanceof TileType(CodeType dType, List<Integer> shape)) {
+                return new TileType(dType, shape);
+            } else {
+                throw new IllegalStateException("exp operation expects a tile as first argument");
+            }
+        }
+
+        public static CodeType exp2(CodeType tile) {
+            if (tile instanceof TileType(CodeType dType, List<Integer> shape)) {
+                return new TileType(dType, shape);
+            } else {
+                throw new IllegalStateException("exp2 operation expects a tile as first argument");
+            }
+        }
+
+        public static CodeType truediv(CodeType t1, CodeType t2) {
+            return binary(inferConstantType(t1), inferConstantType(t2));
+        }
+
+        public static CodeType where(CodeType condition, CodeType tA, CodeType tB) {
+            if (condition instanceof TileType(CodeType dTypeCond, List<Integer> shapeCond)
+                    && tA instanceof TileType(CodeType dTypeA, List<Integer> shapeA)
+                    && tB instanceof TileType(CodeType dTypeB, List<Integer> shapeB)) {
+                // We need to check dTypes and shapes are correct
+                if (dTypeA.equals(dTypeB)
+                        && shapeA.equals(shapeB)
+                        && shapeA.equals(shapeCond)) {
+                    return new TileType(dTypeA, shapeA);
+                } else {
+                    // TODO: We might relax this condition in the future/
+                    throw new IllegalStateException("Where operation needs shapes and dtype to be the same for all operands");
+                }
+            } else {
+                throw new IllegalStateException("Where operation needs 3 input tiles to represent condition, and tile A and B");
+            }
+        }
+
         static boolean isMMADimensionCompatible(List<Integer> dimA, List<Integer> dimB, List<Integer> dimC) {
             return dimA.size() == 2 && dimA.size() == dimB.size() && dimA.size() == dimC.size();
         }
@@ -1750,15 +1804,15 @@ public class TileTransformer {
         }
 
         private static CodeType tileConstructValidation(CodeType shape) {
-            if (shape instanceof ShapeType shapeType) {
-                return new TileType(DType.FLOAT, shapeType.shapes());
+            if (shape instanceof ShapeType(List<Integer> shapes)) {
+                return new TileType(DType.FLOAT, shapes);
             }
             throw new IllegalArgumentException("Tile operation, first argument expected to be of type ShapeType but found : " + shape.getClass());
         }
 
         private static CodeType tileConstructValidation(CodeType shape, CodeType dType) {
-            if (shape instanceof ShapeType shapeType && dType instanceof ConstantType ct && ct.value() instanceof CodeType codeType) {
-                return new TileType(codeType, shapeType.shapes());
+            if (shape instanceof ShapeType(List<Integer> shapes) && dType instanceof ConstantType ct && ct.value() instanceof CodeType codeType) {
+                return new TileType(codeType, shapes);
             }
             throw new IllegalArgumentException("Tile operation, first argument expected to be of type ShapeType but found : " + shape.getClass());
         }
@@ -1781,7 +1835,7 @@ public class TileTransformer {
                     if (resultTemp == 1) {
                         resultShape.set(indexResult, valueToInspect);
                     } else {
-                        throw new IllegalStateException("index shapes not compatible for the gather operation");
+                        throw new IllegalStateException("index shapes not compatible for the broadcast operation");
                     }
                 }
             }

@@ -59,10 +59,13 @@ import static hat.TileContext.load;
 import static hat.TileContext.scatter;
 import static hat.TileContext.shape;
 import static hat.TileContext.store;
+import static hat.TileContext.where;
 import static hat.types.Tile.add;
 import static hat.types.Tile.and;
 import static hat.types.Tile.arange;
-import static hat.types.Tile.ceildiv;
+import static hat.types.Tile.cdiv;
+import static hat.types.Tile.exp;
+import static hat.types.Tile.exp2;
 import static hat.types.Tile.full;
 import static hat.types.Tile.greaterThan;
 import static hat.types.Tile.lessThan;
@@ -75,8 +78,10 @@ import static hat.types.Tile.numTiles;
 import static hat.types.Tile.ones;
 import static hat.types.Tile.permute;
 import static hat.types.Tile.reshape;
+import static hat.types.Tile.sub;
 import static hat.types.Tile.sum;
 import static hat.types.Tile.transpose;
+import static hat.types.Tile.truediv;
 import static hat.types.Tile.zeros;
 
 /**
@@ -199,8 +204,8 @@ public class TestTileAPI {
 
         // Calculate bidx and bidy using swizzle
         final int bid = BIDX();
-        final int num_bid_m = ceildiv(M, tm);
-        final int num_bid_n = ceildiv(N, tn);
+        final int num_bid_m = cdiv(M, tm);
+        final int num_bid_n = cdiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
@@ -410,8 +415,8 @@ public class TestTileAPI {
 
         // Calculate bidx and bidy using swizzling
         final int bid = BIDX();
-        final int num_bid_m = ceildiv(M, tm);
-        final int num_bid_n = ceildiv(N, tn);
+        final int num_bid_m = cdiv(M, tm);
+        final int num_bid_n = cdiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
@@ -610,8 +615,8 @@ public class TestTileAPI {
     public static void matmulSimpleF16IRangeSwizzling(Tensor2DF16 inputA, Tensor2DF16 inputB, Tensor2DF32 output, final int M, final int N, final int tm, final int tn, final int tk) {
         // Calculate bidx and bidy using swizzle
         final int bid = BIDX();
-        final int num_bid_m = ceildiv(M, tm);
-        final int num_bid_n = ceildiv(N, tn);
+        final int num_bid_m = cdiv(M, tm);
+        final int num_bid_n = cdiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
@@ -2195,4 +2200,222 @@ public class TestTileAPI {
         HATAsserts.assertEquals(6, output.array(0), 0.0001f);
         HATAsserts.assertEquals(22, output.array(1), 0.0001f);
     }
+
+    @Reflect
+    public static void testExp1(Tensor result, final int tileSize) {
+        var tile = full(shape(tileSize), 0.0f);
+        var exp = exp(tile);
+        store(result, 0, exp);
+    }
+
+    @Reflect
+    public static void testExp1(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(1, 1), () -> testExp1(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_48() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 16;
+        final int tileSize = 16;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> testExp1(computeContext, output, tileSize));
+
+        // We process only one tile in the parallel kernel for this test
+        for (int i = 0; i < tileSize; i++) {
+            HATAsserts.assertEquals(Math.exp(0.0f), output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testExp2(Tensor input, Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var x = load(input, bidx, tileSize);
+        var y = exp(x);
+        store(result, bidx, y);
+    }
+
+    @Reflect
+    public static void testExp2(ComputeContext computeContext, TensorF32 input, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(input.m(), tileSize), () -> testExp2(input, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_49() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 1024;
+        final int tileSize = 16;
+        TensorF32 input = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        initRandom(input);
+        accelerator.compute((@Reflect Compute) computeContext -> testExp2(computeContext, input, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals(Math.exp(input.array(i)), output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testEx3(Tensor input, Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var x = load(input, bidx, tileSize);
+        var y = exp2(x);
+        store(result, bidx, y);
+    }
+
+    @Reflect
+    public static void testEx3(ComputeContext computeContext, TensorF32 input, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(input.m(), tileSize), () -> testEx3(input, output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_50() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 4096;
+        final int tileSize = 16;
+        TensorF32 input = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        initRandom(input);
+        accelerator.compute((@Reflect Compute) computeContext -> testEx3(computeContext, input, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals(Math.pow(2, input.array(i)), output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void trueDiv1(Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var tx = Tile.add(bidx * tileSize, arange(tileSize));
+        var x = tx.asType(DType.FLOAT);
+        var ty = full(shape(tileSize), 2);
+        var div = truediv(x, ty);
+        store(result, BIDX(), div);
+    }
+
+    @Reflect
+    public static void trueDiv1(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> trueDiv1(output, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_51() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 512;
+        final int tileSize = 16;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> trueDiv1(computeContext, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals((i / 2.0f), output.array(i), 0.001f);
+        }
+    }
+
+    // Example ported from the TileGym
+    @Reflect
+    public static void softmax(Tensor input, Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        Tile offsets = arange(tileSize);
+        Tile validRange = lessThan(offsets, tileSize);
+        Tile r = gather(input, indices(bidx, offsets), validRange, 0.0f);
+        var row = r.asType(DType.FLOAT);
+
+        var rowMax = max(row, 0, true);
+        var numerator = exp(sub(row, rowMax));
+        var denominator = sum(numerator, 0, true);
+
+        var softmax = truediv(numerator, denominator);
+        scatter(result, indices(bidx, offsets), softmax, validRange);
+    }
+
+    // Method extracted from FlashAttention sequential test
+    public static void computeSoftmax(Tensor2DF32 input, Tensor2DF32 output) {
+        for (int i = 0; i < input.m(); i++) {
+            float max = Float.NEGATIVE_INFINITY;
+            for (int j = 0; j < input.n(); j++) {
+                max = Math.max(max, input.array((long) i * input.n() + j));
+            }
+            float sum = 0.0f;
+            for (int j = 0; j < input.n(); j++) {
+                sum += (float) Math.exp(input.array((long) i * input.n() + j) - max);
+            }
+            for (int j = 0; j < input.n(); j++) {
+                float numerator = (float) Math.exp(input.array((long) i * input.n() + j) - max);
+                float softmaxValue = numerator / sum;
+                output.array((long) i * input.n() + j, softmaxValue);
+            }
+        }
+    }
+
+    @Reflect
+    public static void softmax(ComputeContext computeContext, Tensor2DF32 input, Tensor2DF32 result, final int tileSize) {
+        // We need to launch tileSize * input.m() threads. Each thread-block will compute a tile.
+        computeContext.dispatchTile(NDRange.of1D(input.m() * tileSize, tileSize),
+                () -> softmax(input, result, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_52() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 512;
+        final int N = 16;
+        final int tileSize = 16;
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, N);
+        Tensor2DF32 output = Tensor2DF32.create(accelerator, size, N);
+        initRandom(input);
+
+        accelerator.compute((@Reflect Compute) computeContext -> softmax(computeContext, input, output, tileSize));
+
+        Tensor2DF32 seq = Tensor2DF32.create(accelerator, size, N);
+        computeSoftmax(input, seq);
+
+        for (int i = 0; i < size; i++) {
+            for (int j = 0; j < N; j++) {
+                HATAsserts.assertEquals(seq.array(i * N + j), output.array(i * N + j), 0.001f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void where1(Tensor inputA, Tensor inputB, Tensor result, final int tileSize) {
+        var tx = load(inputA, BIDX(), tileSize);
+        var ty = load(inputB, BIDX(), tileSize);
+
+        // computes input tile X > 10
+        var condition = greaterThan(tx, 10.0f);
+
+        // if input values are > 10 set the values in ty, otherwise, tx
+        var r = where(condition, ty, tx);
+
+        store(result, BIDX(), r);
+    }
+
+    @Reflect
+    public static void where1(ComputeContext computeContext, TensorF32 inputA, TensorF32 inputB, TensorF32 result, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> where1(inputA, inputB, result, tileSize));
+    }
+
+    @HatTest
+    public void test_hat_tile_53() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 2048;
+        final int tileSize = 16;
+        TensorF32 inputA = TensorF32.create(accelerator, size);
+        TensorF32 inputB = TensorF32.create(accelerator, size);
+        initRandomRange(inputA, 11.0f, 100.0f);
+        initRandomRange(inputB, -100.0f, 0.0f);
+
+        TensorF32 output = TensorF32.create(accelerator, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> where1(computeContext, inputA, inputB, output, tileSize));
+
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals(inputB.array(i), output.array(i), 0.001f);
+        }
+    }
+
+
 }

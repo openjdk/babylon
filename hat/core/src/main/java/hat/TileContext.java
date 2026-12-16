@@ -266,11 +266,21 @@ public interface TileContext {
         throw new UnsupportedOperationException("TileContext.scatter() is a compiler intrinsic.");
     }
 
+    /**
+     * Returns elements tiles x or y if the condition is true or false.
+     * @param condition tile condition
+     * @param x first tile
+     * @param y second tile
+     * @return {@link Tile}
+     */
+    static Tile where(Tile condition, Tile x, Tile y) {
+        throw new UnsupportedOperationException("TileContext.scatter() is a compiler intrinsic.");
+    }
+
     private static TileIndices getTileIndices(Tile[] tileIndices, List<List<Integer>> shapes) {
         for (Tile t : tileIndices) {
             shapes.add(t.shape().dimensions());
         }
         return new TileIndices(shapes);
     }
-
 }

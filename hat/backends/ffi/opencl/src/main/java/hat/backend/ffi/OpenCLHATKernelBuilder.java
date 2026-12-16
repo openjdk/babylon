@@ -1184,4 +1184,29 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     public OpenCLHATKernelBuilder tileAxesOp(TileOps.TileAxesOp tileAxesOp) {
         throw new UnsupportedOperationException("Tile TileAxesOp op not supported");
     }
+
+    @Override
+    public OpenCLHATKernelBuilder expOp(ArithMathOps.ExpOp expOp) {
+        throw new UnsupportedOperationException("Tile ExpOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder trueDivOp(ArithMathOps.TrueDivOp trueDivOp) {
+        throw new UnsupportedOperationException("Tile TrueDivOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileSubOp(ArithMathOps.SubOp subOp) {
+        throw new UnsupportedOperationException("Tile SubOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder exp2Op(ArithMathOps.Exp2Op exp2Op) {
+        throw new UnsupportedOperationException("Tile Exp2Op op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder tileWhereOp(TileOps.TileWhereOp whereOp) {
+        throw new UnsupportedOperationException("Tile TileWhereOp op not supported");
+    }
 }

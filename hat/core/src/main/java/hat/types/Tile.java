@@ -160,45 +160,98 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
     }
 
     /**
-     * true division aTile / bTile
+     * Perform the `exp` operation on a Tile
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile exp(Tile tile) {
+        throw new UnsupportedOperationException("Tile.exp is a compiler intrinsic.");
+    }
+
+    /**
+     * Perform the `exp2` operation on a Tile
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile exp2(Tile tile) {
+        throw new UnsupportedOperationException("Tile.exp2 is a compiler intrinsic.");
+    }
+
+    /**
+     * True division aTile / bTile
      *
-     * @param aTile
-     * @param bTile
-     * @return
+     * @param aTile numerator tile
+     * @param bTile denominator tile
+     * @return {@link Tile}
      */
     public static Tile truediv(Tile aTile, Tile bTile) {
         throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile truediv(Tile aTile, T val) {
-        throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
-    }
-
-    public static <T extends Number> Tile truediv(T val, Tile aTile) {
+    /**
+     * True division aTile / val
+     *
+     * @param tile numerator tile
+     * @param val denominator
+     * @return {@link Tile}
+     */
+    public static <T extends Number> Tile truediv(Tile tile, T val) {
         throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
     }
 
     /**
-     * Ceil division (aTile / bTile)
+     * True division val / tile.
      *
-     * @param aTile
-     * @param bTile
-     * @return
+     * @param val numerator
+     * @param tile denominator tile
+     * @return {@link Tile}
      */
-    public static Tile ceildiv(Tile aTile, Tile bTile) {
-        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
+    public static <T extends Number> Tile truediv(T val, Tile tile) {
+        throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile ceildiv(Tile aTile, T val) {
-        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
+    /**
+     * Ceil division (aTile / bTile).
+     *
+     * @param aTile numerator tile
+     * @param bTile denominator tile
+     * @return {@link Tile}
+     */
+    public static Tile cdiv(Tile aTile, Tile bTile) {
+        throw new UnsupportedOperationException("Tile.cdiv is a compiler intrinsic.");
     }
 
-    public static <T extends Number> Tile ceildiv(T val, Tile aTile) {
-        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
+    /**
+     * Ceil division (tile / val),
+     *
+     * @param tile numerator tile
+     * @param val denominator tile
+     * @return {@link Tile}
+     */
+    public static <T extends Number> Tile cdiv(Tile tile, T val) {
+        throw new UnsupportedOperationException("Tile.cdiv is a compiler intrinsic.");
     }
 
-    public static int ceildiv(int a, int b) {
-        throw new UnsupportedOperationException("Tile.ceildiv is a compiler intrinsic.");
+    /**
+     * Ceil division (val / tile),
+     *
+     * @param val numerator tile
+     * @param tile denominator tile
+     * @return {@link Tile}
+     */
+    public static <T extends Number> Tile cdiv(T val, Tile tile) {
+        throw new UnsupportedOperationException("Tile.cdiv is a compiler intrinsic.");
+    }
+
+    /**
+     * Ceil division (a / b).
+     *
+     * @param a numerator tile
+     * @param b denominator tile
+     * @return int value.
+     */
+    public static int cdiv(int a, int b) {
+        throw new UnsupportedOperationException("Tile.cdiv is a compiler intrinsic.");
     }
 
     /**

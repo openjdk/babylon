@@ -1334,7 +1334,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     @Override
     public CudaHATKernelBuilder tileAddOp(AddOp tileAddOp) {
         return recurseResultOrThrow(tileAddOp.operands().getFirst())
-                .plus()
+                .sp().plus().sp()
                 .recurseResultOrThrow(tileAddOp.operands().get(1));
     }
 
@@ -1661,6 +1661,33 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return commaSpaceSeparated(tileAxesOp.operands(), v -> recurseResultOrThrow(v).id("_ic"));
     }
 
+    @Override
+    public CudaHATKernelBuilder expOp(ArithMathOps.ExpOp expOp) {
+        return tileExp().paren(_ -> recurseResultOrThrow(expOp.operands().getFirst()));
+    }
+
+    @Override
+    public CudaHATKernelBuilder trueDivOp(ArithMathOps.TrueDivOp trueDivOp) {
+        return tileTrueDiv().paren(_ -> commaSpaceSeparated(trueDivOp.operands(), this::recurseResultOrThrow));
+    }
+
+    @Override
+    public CudaHATKernelBuilder tileSubOp(ArithMathOps.SubOp subOp) {
+        return recurseResultOrThrow(subOp.operands().getFirst())
+                .sp().minus().sp()
+                .recurseResultOrThrow(subOp.operands().getLast());
+    }
+
+    @Override
+    public CudaHATKernelBuilder exp2Op(ArithMathOps.Exp2Op exp2Op) {
+        return tileExp2().paren(_ -> recurseResultOrThrow(exp2Op.operands().getFirst()));
+    }
+
+    @Override
+    public CudaHATKernelBuilder tileWhereOp(TileOps.TileWhereOp whereOp) {
+        return tileSelect().paren(_ -> commaSpaceSeparated(whereOp.operands(), this::recurseResultOrThrow));
+    }
+
     // CUDA Tile Constructs
     private CudaHATKernelBuilder tileContext() {
         return id("ct").colon().colon();
@@ -1732,6 +1759,22 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return tileContext().id("max");
     }
 
+    private CudaHATKernelBuilder tileExp() {
+        return tileContext().id("exp");
+    }
+
+    private CudaHATKernelBuilder tileExp2() {
+        return tileContext().id("exp2");
+    }
+
+    private CudaHATKernelBuilder tileTrueDiv() {
+        return tileContext().id("div");
+    }
+
+    private CudaHATKernelBuilder tileSelect() {
+        return tileContext().id("select");
+    }
+
     private CudaHATKernelBuilder tileIRange() {
         return tileContext().id("irange");
     }
@@ -1767,7 +1810,6 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     private CudaHATKernelBuilder tileStoreMask() {
         return id("store_masked");
     }
-
 
     private CudaHATKernelBuilder tileIota() {
         return tileContext().id("iota");

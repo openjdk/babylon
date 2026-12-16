@@ -43,6 +43,7 @@ import static hat.dialect.ArithMathOps.TransposeOp;
 import static hat.dialect.HATPtrOp.HATPtrLengthOp;
 import static hat.dialect.HATPtrOp.HATPtrLoadOp;
 import static hat.dialect.HATPtrOp.HATPtrStoreOp;
+import static hat.dialect.TileOps.*;
 import static hat.dialect.TileOps.AsTypeOp;
 import static hat.dialect.TileOps.TileAxesOp;
 import static hat.dialect.TileOps.TileNumBlockOp;
@@ -147,6 +148,16 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T tileAxesOp(TileAxesOp tileAxesOp);
 
+    T expOp(ExpOp expOp);
+
+    T trueDivOp(TrueDivOp trueDivOp);
+
+    T tileSubOp(SubOp subOp);
+
+    T exp2Op(Exp2Op exp2Op);
+
+    T tileWhereOp(TileWhereOp whereOp);
+
     @Override
     default T recurse(Op op) {
         if (op instanceof HATOp hatOp) {
@@ -160,6 +171,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
             switch (arithMathOps) {
                 case ConstantOp constantOp -> tileConstantOp(constantOp);
                 case AddOp addOp -> tileAddOp(addOp);
+                case SubOp addOp -> tileSubOp(addOp);
                 case TransposeOp tileTransposeOp -> tileTransposeOp(tileTransposeOp);
                 case MMAOp  tileMMAOp -> tileMMAOp(tileMMAOp);
                 case CDivOp cDivOp -> cDivOp(cDivOp);
@@ -173,6 +185,9 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case MaxOp maxOp -> maxOp(maxOp);
                 case MinOp minOp -> minOp(minOp);
                 case MaximumOp maximumOp -> maximumOp(maximumOp);
+                case ExpOp expOp -> expOp(expOp);
+                case TrueDivOp trueDivOp -> trueDivOp(trueDivOp);
+                case Exp2Op exp2Op -> exp2Op(exp2Op);
                 default -> throw new IllegalStateException("handle nesting of Tile AritmeticMath op " + op);
             }
         } else if (op instanceof TOp tileOps) {
@@ -198,6 +213,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case AsTypeOp asTypeOp -> asTypeOp(asTypeOp);
                 case TileNumBlockOp tileNumBlockOp -> tileNumBlockOp(tileNumBlockOp);
                 case TileAxesOp tileAxesOp -> tileAxesOp(tileAxesOp);
+                case TileWhereOp whereOp -> tileWhereOp(whereOp);
                 default -> throw new IllegalStateException("handle nesting of Tile TileOps.TOp " + op);
             }
         } else {
