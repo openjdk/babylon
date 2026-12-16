@@ -40,6 +40,7 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import static jdk.incubator.code.Op.Lowerable.loweringTransformer;
 import static jdk.incubator.code.dialect.core.CoreOp.*;
@@ -3364,8 +3365,6 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
     public abstract static sealed class SwitchOp extends AbstractOp
             implements JavaOp, Op.Nested, Op.Lowerable
             permits SwitchStatementOp, SwitchExpressionOp {
-
-        final List<Body> bodies;
         private Optional<Case> defCase;
         private Optional<Case> nullCase;
         private List<Case> cases;
@@ -3374,9 +3373,11 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             super(that, cc);
 
             // Copy body
-            this.bodies = that.bodies.stream()
-                    .map(b -> b.transform(cc, ct).build(this)).toList();
-            initCases();
+            List<Body> bodies = that.cases.stream()
+                    .flatMap(c -> Stream.of(c.predicate, c.action))
+                    .map(b -> b.transform(cc, ct).build(this))
+                    .toList();
+            initCases(bodies);
         }
 
         /*
@@ -3452,11 +3453,11 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
         SwitchOp(Value target, List<Body.Builder> bodyCs) {
             super(List.of(target));
 
-            this.bodies = bodyCs.stream().map(bc -> bc.build(this)).toList();
-            initCases();
+            List<Body> bodies = bodyCs.stream().map(bc -> bc.build(this)).toList();
+            initCases(bodies);
         }
 
-        private void initCases() {
+        private void initCases(List<Body> bodies) {
             cases = new ArrayList<>();
             defCase = Optional.empty();
             nullCase = Optional.empty();
@@ -3464,7 +3465,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 Case c = new Case(bodies.get(i), bodies.get(i + 1));
                 if (defCase.isEmpty() && isDefaultLabel(c.predicate)) {
                     defCase = Optional.of(c);
-                } else if (nullCase.isEmpty() && isNullLabel(c.pr)) {
+                } else if (nullCase.isEmpty() && isNullLabel(c.predicate)) {
                     nullCase = Optional.of(c);
                 }
                 cases.add(c);
@@ -3494,7 +3495,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         @Override
         public List<Body> bodies() {
-            return bodies;
+            return cases.stream().flatMap(c -> Stream.of(c.predicate, c.action)).toList();
         }
 
         /**
@@ -3630,7 +3631,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 if (hasYieldStatements) {
                     BranchTarget.setBranchTarget(b.context(), this, exit, null);
                 }
-            } else if (!bodies.isEmpty()) {
+            } else if (!cases.isEmpty()) {
                 exit = b.block();
                 if (resultType() != VOID) {
                     Value r = exit.parameter(resultType());
@@ -3747,7 +3748,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         SwitchExpressionOp(CodeType resultType, Value target, List<Body.Builder> bodyCs) {
             super(target, requireBodyPairs(NAME, requireMinBodies(NAME, bodyCs, 2)));
-            this.resultType = resultType == null ? bodies.get(1).yieldType() : resultType;
+            this.resultType = resultType == null ? cases().getFirst().action.yieldType() : resultType;
         }
 
         @Override
