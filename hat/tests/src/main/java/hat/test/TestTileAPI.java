@@ -139,7 +139,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_00() {
+    public void testTile00() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1024;
@@ -174,7 +174,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_01() {
+    public void testTile01() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = Math.powExact(2, 16);
@@ -266,7 +266,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_02() {
+    public void testTile02() {
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
@@ -326,7 +326,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_03() {
+    public void testTile03() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -380,7 +380,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_04() {
+    public void testTile04() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -466,7 +466,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_05() {
+    public void testTile05() {
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
@@ -517,7 +517,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_06() {
+    public void testTile06() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -569,7 +569,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_07() {
+    public void testTile07() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         // Testing square matrices
@@ -598,7 +598,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_08() {
+    public void testTile08() {
         final int M = 1024;
         final int N = 64;
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
@@ -648,7 +648,7 @@ public class TestTileAPI {
 
     // Test matmul in FP16 using swizzling and irange.
     @HatTest
-    public void test_hat_tile_09() {
+    public void testTile09() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -698,7 +698,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_10() {
+    public void testTile10() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -750,7 +750,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_11() {
+    public void testTile11() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -811,7 +811,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_12() {
+    public void testTile12() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -877,7 +877,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_13() {
+    public void testTile13() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -913,7 +913,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_14() {
+    public void testTile14() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -942,7 +942,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_15() {
+    public void testTile15() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -972,7 +972,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_16() {
+    public void testTile16() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1003,7 +1003,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_17() {
+    public void testTile17() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1034,7 +1034,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_18() {
+    public void testTile18() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1064,7 +1064,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_19() {
+    public void testTile19() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1095,7 +1095,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_20() {
+    public void testTile20() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1123,7 +1123,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_21() {
+    public void testTile21() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1155,7 +1155,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_22() {
+    public void testTile22() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1183,7 +1183,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_23() {
+    public void testTile23() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1210,7 +1210,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_24() {
+    public void testTile24() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1251,7 +1251,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_25() {
+    public void testTile25() {
         // Check 1D gather/scatter operations.
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
@@ -1311,7 +1311,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_26() {
+    public void testTile26() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1358,7 +1358,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_27() {
+    public void testTile27() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1385,7 +1385,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_28() {
+    public void testTile28() {
         // Testing matrix transpose using 2D gather/scatters for non-square matrices
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
@@ -1442,7 +1442,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_29() {
+    public void testTile29() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1485,7 +1485,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_30() {
+    public void testTile30() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1519,7 +1519,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_31() {
+    public void testTile31() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1553,7 +1553,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_32() {
+    public void testTile32() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1592,7 +1592,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_33() {
+    public void testTile33() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1642,7 +1642,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_34() {
+    public void testTile34() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1693,7 +1693,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_35() {
+    public void testTile35() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1741,7 +1741,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_36() {
+    public void testTile36() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 2;
@@ -1775,7 +1775,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_37() {
+    public void testTile37() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1;
@@ -1805,7 +1805,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_38() {
+    public void testTile38() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1845,7 +1845,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_39() {
+    public void testTile39() {
         // This is not a valid test, since we declare axes before the max call.
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
@@ -1882,7 +1882,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_40() {
+    public void testTile40() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1933,7 +1933,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_41() {
+    public void testTile41() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1981,7 +1981,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_42() {
+    public void testTile42() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 2;
@@ -2015,7 +2015,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_43() {
+    public void testTile43() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1;
@@ -2045,7 +2045,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_44() {
+    public void testTile44() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -2085,7 +2085,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_45() {
+    public void testTile45() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -2141,7 +2141,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_46() {
+    public void testTile46() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -2191,7 +2191,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_47() {
+    public void testTile47() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 2;
@@ -2214,7 +2214,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_48() {
+    public void testTile48() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 16;
@@ -2224,7 +2224,7 @@ public class TestTileAPI {
 
         // We process only one tile in the parallel kernel for this test
         for (int i = 0; i < tileSize; i++) {
-            HATAsserts.assertEquals(Math.exp(0.0f), output.array(i), 0.001f);
+            HATAsserts.assertEquals(1.0f, output.array(i), 0.001f);
         }
     }
 
@@ -2242,7 +2242,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_49() {
+    public void testTile49() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1024;
@@ -2270,7 +2270,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_50() {
+    public void testTile50() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 4096;
@@ -2300,7 +2300,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_51() {
+    public void testTile51() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 512;
@@ -2356,7 +2356,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_52() {
+    public void testTile52() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 512;
@@ -2398,7 +2398,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_53() {
+    public void testTile53() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 2048;
