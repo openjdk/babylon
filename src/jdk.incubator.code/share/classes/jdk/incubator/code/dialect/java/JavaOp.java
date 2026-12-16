@@ -3468,7 +3468,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 // only consider the first def case and first null case
                 if ((kind.equals(CaseKind.DEFAULT) && defCase.isPresent()) ||
                         (kind.equals(CaseKind.NULL) && nullCase.isPresent())) {
-                    kind = CaseKind.NORMAL;
+                    kind = CaseKind.OTHER;
                 }
                 Case c = new Case(pred, action, kind);
                 if (defCase.isEmpty() && c.isDefCase()) {
@@ -3532,18 +3532,18 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
          * The kind of switch operation case.
          */
         public enum CaseKind {
-            /** Normal case. */
-            NORMAL,
             /** Default case. */
             DEFAULT,
             /** Null case. */
-            NULL;
+            NULL,
+            /** Non-null, non-default case. */
+            OTHER;
 
             /**
              * {@return the kind of the predicate body}
              */
             static CaseKind of(Body pred) {
-                return isDef(pred) ? DEFAULT : isNull(pred) ? NULL : NORMAL;
+                return isDef(pred) ? DEFAULT : isNull(pred) ? NULL : OTHER;
             }
 
             static boolean isNull(Body pred) {
