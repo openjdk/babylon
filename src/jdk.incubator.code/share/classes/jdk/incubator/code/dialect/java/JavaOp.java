@@ -3365,7 +3365,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
     public abstract static sealed class SwitchOp extends AbstractOp
             implements JavaOp, Op.Nested, Op.Lowerable
             permits SwitchStatementOp, SwitchExpressionOp {
-        private Case defCase;
+        private Case defaultCase;
         private Case nullCase;
         private List<Case> cases;
 
@@ -3459,21 +3459,21 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         private void initCases(List<Body> bodies) {
             cases = new ArrayList<>();
-            defCase = null;
+            defaultCase = null;
             nullCase = null;
             for (int i = 0; i < bodies.size(); i += 2) {
                 Body pred = bodies.get(i);
                 Body action = bodies.get(i + 1);
                 CaseKind kind = CaseKind.of(pred);
                 // only consider the first def case and first null case
-                if ((kind.equals(CaseKind.DEFAULT) && defCase != null) ||
+                if ((kind.equals(CaseKind.DEFAULT) && defaultCase != null) ||
                         (kind.equals(CaseKind.NULL) && nullCase != null)) {
                     kind = CaseKind.OTHER;
                 }
                 Case c = new Case(pred, action, kind);
-                if (defCase == null && c.isDefCase()) {
-                    defCase = c;
-                } else if (nullCase == null && c.isNullCase()) {
+                if (defaultCase == null && c.isDefault()) {
+                    defaultCase = c;
+                } else if (nullCase == null && c.isNull()) {
                     nullCase = c;
                 }
                 cases.add(c);
@@ -3488,8 +3488,8 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
         /**
          * {@return an {@link Optional} containing the default case, or an empty {@link Optional} if absent}
          */
-        public Optional<Case> defCase() {
-            return Optional.ofNullable(defCase);
+        public Optional<Case> defaultCase() {
+            return Optional.ofNullable(defaultCase);
         }
 
         /**
@@ -3516,14 +3516,14 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             /**
              * {@return whether this case is default case}
              */
-            public boolean isDefCase() {
+            public boolean isDefault() {
                 return kind == CaseKind.DEFAULT;
             }
 
             /**
              * {@return whether this case is null case}
              */
-            public boolean isNullCase() {
+            public boolean isNull() {
                 return kind == CaseKind.NULL;
             }
         }
@@ -3543,7 +3543,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
              * {@return the kind of the predicate body}
              */
             static CaseKind of(Body pred) {
-                return isDef(pred) ? DEFAULT : isNull(pred) ? NULL : OTHER;
+                return isDefault(pred) ? DEFAULT : isNull(pred) ? NULL : OTHER;
             }
 
             static boolean isNull(Body pred) {
@@ -3557,7 +3557,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                                 && cop.value() == null);
             }
 
-            static boolean isDef(Body pred) {
+            static boolean isDefault(Body pred) {
                 return pred != null &&
                         pred.blocks().size() == 1 &&
                         pred.entryBlock().parameters().isEmpty() &&
@@ -3580,7 +3580,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         private Optional<Case> nextNormalCaseInc(Case c) {
             // if c qualifies as normal case, return it
-            while (c.isDefCase() || c.isNullCase()) {
+            while (c.isDefault() || c.isNull()) {
                 Optional<Case> nc = nextCase(c);
                 if (nc.isEmpty()) {
                     return Optional.empty();
@@ -3628,7 +3628,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 }
             }
             for (Case c : cases) {
-                if (c.isDefCase() || c.isNullCase()) {
+                if (c.isDefault() || c.isNull()) {
                     blocks.putIfAbsent(c.predicate, null);
                 } else {
                     blocks.putIfAbsent(c.predicate, b.block());
@@ -3694,7 +3694,7 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
             // lower predicates
             for (Case c : cases) {
-                if (c.isDefCase() || c.isNullCase()) {
+                if (c.isDefault() || c.isNull()) {
                     continue;
                 }
                 Block.Builder predBlock = blocks.get(c.predicate);
@@ -3734,9 +3734,9 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             // c == null means we want the first normal case
             Optional<Case> nc = c == null ? firstNormalCase() : nextNormalCaseExc(c);
             if (nc.isEmpty()) {
-                Optional<Case> defCase = defCase();
-                if (defCase.isPresent()) {
-                    return blocks.get(defCase.get().action);
+                Optional<Case> defaultCase = defaultCase();
+                if (defaultCase.isPresent()) {
+                    return blocks.get(defaultCase.get().action);
                 } else if (this instanceof SwitchStatementOp) {
                     return exit;
                 } else {

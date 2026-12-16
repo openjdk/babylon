@@ -272,7 +272,7 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         List<Value> operands = op.operands();
         Value sel = operands.get(0);
         Optional<JavaOp.SwitchOp.Case> nullCase = op.nullCase();
-        Optional<JavaOp.SwitchOp.Case> defCase = op.defCase();
+        Optional<JavaOp.SwitchOp.Case> defaultCase = op.defaultCase();
         if (e.valueOf(sel) == null) {
             if (nullCase.isPresent()) {
                 return executeAction(op, nullCase.get(), e);
@@ -283,7 +283,7 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
 
         JavaOp.SwitchOp.Case matchingCase = null;
         for (JavaOp.SwitchOp.Case c : op.cases()) {
-            if (c.isDefCase() || c.isNullCase()) {
+            if (c.isDefault() || c.isNull()) {
                 continue;
             }
             TerminatingOpEffect effect = executeBody(c.predicate(), e.valuesOf(operands), e);
@@ -298,8 +298,8 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         }
 
         if (matchingCase == null) {
-            if (defCase.isPresent()) {
-                matchingCase = defCase.get();
+            if (defaultCase.isPresent()) {
+                matchingCase = defaultCase.get();
             } else if (op instanceof JavaOp.SwitchExpressionOp ||
                     isEnhancedSwitchStat((JavaOp.SwitchStatementOp) op, e)) {
                 return new TerminatingOpEffect(FAKE_THROW_OP,
