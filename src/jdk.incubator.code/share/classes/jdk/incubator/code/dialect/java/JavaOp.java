@@ -3468,7 +3468,8 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
                 // only consider the first def case and first null case
                 if ((kind.equals(CaseKind.DEFAULT) && defaultCase != null) ||
                         (kind.equals(CaseKind.NULL) && nullCase != null)) {
-                    kind = CaseKind.OTHER;
+                    String msg = String.format("can't have more than one %s case", kind);
+                    throw structuralException(externalizeOpName(), msg);
                 }
                 Case c = new Case(pred, action, kind);
                 if (defaultCase == null && c.isDefault()) {
