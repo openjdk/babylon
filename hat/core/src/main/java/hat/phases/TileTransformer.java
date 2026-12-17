@@ -1591,19 +1591,11 @@ public class TileTransformer {
         }
 
         public static CodeType exp(CodeType tile) {
-            if (tile instanceof TileType(CodeType dType, List<Integer> shape)) {
-                return new TileType(dType, shape);
-            } else {
-                throw new IllegalStateException("exp operation expects a tile as first argument");
-            }
+            return unary(tile, "exp");
         }
 
         public static CodeType exp2(CodeType tile) {
-            if (tile instanceof TileType(CodeType dType, List<Integer> shape)) {
-                return new TileType(dType, shape);
-            } else {
-                throw new IllegalStateException("exp2 operation expects a tile as first argument");
-            }
+            return unary(tile, "exp2");
         }
 
         public static CodeType truediv(CodeType t1, CodeType t2) {
@@ -1616,6 +1608,7 @@ public class TileTransformer {
                     && tB instanceof TileType(CodeType dTypeB, List<Integer> shapeB)) {
                 // We need to check dTypes and shapes are correct
                 if (dTypeA.equals(dTypeB)
+                        && dTypeCond.equals(DType.BOOLEAN)
                         && shapeA.equals(shapeB)
                         && shapeA.equals(shapeCond)) {
                     return new TileType(dTypeA, shapeA);
@@ -1920,6 +1913,14 @@ public class TileTransformer {
                 return new TileType(tt.dType(), List.of(1));
             } else {
                 throw new IllegalStateException("First parameters must be a tile");
+            }
+        }
+
+        private static CodeType unary(CodeType tile, String operation) {
+            if (tile instanceof TileType(CodeType dType, List<Integer> shape)) {
+                return new TileType(dType, shape);
+            } else {
+                throw new IllegalStateException( operation + " operation expects a tile as first argument");
             }
         }
     }
