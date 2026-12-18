@@ -1201,6 +1201,11 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     }
 
     @Override
+    public OpenCLHATKernelBuilder tileMulOp(ArithMathOps.MulOp mulOp) {
+        throw new UnsupportedOperationException("Tile MulOp op not supported");
+    }
+
+    @Override
     public OpenCLHATKernelBuilder exp2Op(ArithMathOps.Exp2Op exp2Op) {
         throw new UnsupportedOperationException("Tile Exp2Op op not supported");
     }
@@ -1208,5 +1213,25 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     @Override
     public OpenCLHATKernelBuilder tileWhereOp(TileOps.TileWhereOp whereOp) {
         throw new UnsupportedOperationException("Tile TileWhereOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder sqrtOp(ArithMathOps.SqrtOp sqrtOp) {
+        throw new UnsupportedOperationException("Tile SqrtOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder rsqrtOp(ArithMathOps.RsqrtOp rsqrtOp) {
+        throw new UnsupportedOperationException("Tile RsqrtOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder logOp(ArithMathOps.LogOp logOp) {
+        throw new UnsupportedOperationException("Tile LogOp op not supported");
+    }
+
+    @Override
+    public OpenCLHATKernelBuilder log2Op(ArithMathOps.Log2Op log2Op) {
+        throw new UnsupportedOperationException("Tile Log2Op op not supported");
     }
 }

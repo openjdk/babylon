@@ -154,9 +154,19 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
 
     T tileSubOp(SubOp subOp);
 
+    T tileMulOp(MulOp mulOp);
+
     T exp2Op(Exp2Op exp2Op);
 
     T tileWhereOp(TileWhereOp whereOp);
+
+    T sqrtOp(SqrtOp sqrtOp);
+
+    T rsqrtOp(RsqrtOp rsqrtOp);
+
+    T logOp(LogOp logOp);
+
+    T log2Op(Log2Op log2Op);
 
     @Override
     default T recurse(Op op) {
@@ -172,6 +182,7 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case ConstantOp constantOp -> tileConstantOp(constantOp);
                 case AddOp addOp -> tileAddOp(addOp);
                 case SubOp addOp -> tileSubOp(addOp);
+                case MulOp mulOp -> tileMulOp(mulOp);
                 case TransposeOp tileTransposeOp -> tileTransposeOp(tileTransposeOp);
                 case MMAOp  tileMMAOp -> tileMMAOp(tileMMAOp);
                 case CDivOp cDivOp -> cDivOp(cDivOp);
@@ -188,6 +199,10 @@ public interface HATOpDispatcher<T extends ScopeAwareJavaOrC99StyleCodeBuilder<T
                 case ExpOp expOp -> expOp(expOp);
                 case TrueDivOp trueDivOp -> trueDivOp(trueDivOp);
                 case Exp2Op exp2Op -> exp2Op(exp2Op);
+                case SqrtOp sqrtOp -> sqrtOp(sqrtOp);
+                case RsqrtOp rsqrtOp -> rsqrtOp(rsqrtOp);
+                case LogOp logOp -> logOp(logOp);
+                case Log2Op log2Op -> log2Op(log2Op);
                 default -> throw new IllegalStateException("handle nesting of Tile AritmeticMath op " + op);
             }
         } else if (op instanceof TOp tileOps) {

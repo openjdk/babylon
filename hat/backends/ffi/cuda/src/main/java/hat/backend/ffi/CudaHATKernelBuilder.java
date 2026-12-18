@@ -1679,6 +1679,13 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     }
 
     @Override
+    public CudaHATKernelBuilder tileMulOp(ArithMathOps.MulOp mulOp) {
+        return recurseResultOrThrow(mulOp.operands().getFirst())
+                .sp().mul().sp()
+                .recurseResultOrThrow(mulOp.operands().getLast());
+    }
+
+    @Override
     public CudaHATKernelBuilder exp2Op(ArithMathOps.Exp2Op exp2Op) {
         return tileExp2().paren(_ -> recurseResultOrThrow(exp2Op.operands().getFirst()));
     }
@@ -1686,6 +1693,26 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     @Override
     public CudaHATKernelBuilder tileWhereOp(TileOps.TileWhereOp whereOp) {
         return tileSelect().paren(_ -> commaSpaceSeparated(whereOp.operands(), this::recurseResultOrThrow));
+    }
+
+    @Override
+    public CudaHATKernelBuilder sqrtOp(ArithMathOps.SqrtOp sqrtOp) {
+        return tileSqrt().paren(_ -> recurseResultOrThrow(sqrtOp.operands().getFirst()));
+    }
+
+    @Override
+    public CudaHATKernelBuilder rsqrtOp(ArithMathOps.RsqrtOp rsqrtOp) {
+        return tileRsqrt().paren(_ -> recurseResultOrThrow(rsqrtOp.operands().getFirst()));
+    }
+
+    @Override
+    public CudaHATKernelBuilder logOp(ArithMathOps.LogOp logOp) {
+        return tileLog().paren(_ -> recurseResultOrThrow(logOp.operands().getFirst()));
+    }
+
+    @Override
+    public CudaHATKernelBuilder log2Op(ArithMathOps.Log2Op log2Op) {
+        return tileLog2().paren(_ -> recurseResultOrThrow(log2Op.operands().getFirst()));
     }
 
     // CUDA Tile Constructs
@@ -1709,10 +1736,8 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return tileContext().id("extents");
     }
 
-    private CudaHATKernelBuilder tensorAssumeDivisible(int div) {
-        return tileContext().id("assume_divisible").ltgt(_ -> {
-            intValue(div);
-        });
+    private CudaHATKernelBuilder tensorAssumeDivisible(final int value) {
+        return tileContext().id("assume_divisible").ltgt(_ -> intValue(value));
     }
 
     private CudaHATKernelBuilder cudaTile() {
@@ -1761,6 +1786,22 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     private CudaHATKernelBuilder tileExp() {
         return tileContext().id("exp");
+    }
+
+    private CudaHATKernelBuilder tileSqrt() {
+        return tileContext().id("sqrt");
+    }
+
+    private CudaHATKernelBuilder tileRsqrt() {
+        return tileContext().id("rsqrt");
+    }
+
+    private CudaHATKernelBuilder tileLog() {
+        return tileContext().id("log");
+    }
+
+    private CudaHATKernelBuilder tileLog2() {
+        return tileContext().id("log2");
     }
 
     private CudaHATKernelBuilder tileExp2() {

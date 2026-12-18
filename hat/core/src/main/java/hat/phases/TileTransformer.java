@@ -806,6 +806,26 @@ public class TileTransformer {
                     block.context().getValue(bValue)));
         }
 
+        public Value sqrt(CodeType typeResult, Op.Result result,
+                          CodeType tileType, Value tile) {
+            return block.add(ArithMathOps.sqrt(typeResult, block.context().getValue(tile)));
+        }
+
+        public Value rsqrt(CodeType typeResult, Op.Result result,
+                          CodeType tileType, Value tile) {
+            return block.add(ArithMathOps.rsqrt(typeResult, block.context().getValue(tile)));
+        }
+
+        public Value log(CodeType typeResult, Op.Result result,
+                           CodeType tileType, Value tile) {
+            return block.add(ArithMathOps.log(typeResult, block.context().getValue(tile)));
+        }
+
+        public Value log2(CodeType typeResult, Op.Result result,
+                           CodeType tileType, Value tile) {
+            return block.add(ArithMathOps.log2(typeResult, block.context().getValue(tile)));
+        }
+
         private Op.Result addVarOffset(CodeType typeResult, Value pointerValue, Value index) {
             Op offsetOp = TileOps.offsetIndex(typeResult, block.context().getValue(pointerValue), block.context().getValue(index));
             Op.Result offsetValue = block.add(offsetOp);
@@ -1596,6 +1616,22 @@ public class TileTransformer {
 
         public static CodeType exp2(CodeType tile) {
             return unary(tile, "exp2");
+        }
+
+        public static CodeType sqrt(CodeType tile) {
+            return unary(tile, "sqrt");
+        }
+
+        public static CodeType rsqrt(CodeType tile) {
+            return unary(tile, "rsqrt");
+        }
+
+        public static CodeType log(CodeType tile) {
+            return unary(tile, "log");
+        }
+
+        public static CodeType log2(CodeType tile) {
+            return unary(tile, "log2");
         }
 
         public static CodeType truediv(CodeType t1, CodeType t2) {
