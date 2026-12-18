@@ -3571,33 +3571,23 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
 
         // Utilities for the lowering
 
-        private Optional<Case> nextCase(Case c) {
+        private Optional<Case> nextNormalCaseInc(Case c) {
+            // if c qualifies as normal case, return it
+            for (int i = cases.indexOf(c); i < cases.size(); i++) {
+                Case x = cases.get(i);
+                if (!x.isDefault() && !x.isNull()) {
+                    return Optional.of(x);
+                }
+            }
+            return Optional.empty();
+        }
+
+        private Optional<Case> nextNormalCaseExc(Case c) {
             int i = cases.indexOf(c);
             if (i == cases.size() - 1) {
                 return Optional.empty();
             }
-            return Optional.of(cases.get(i + 1));
-        }
-
-        private Optional<Case> nextNormalCaseInc(Case c) {
-            // if c qualifies as normal case, return it
-            while (c.isDefault() || c.isNull()) {
-                Optional<Case> nc = nextCase(c);
-                if (nc.isEmpty()) {
-                    return Optional.empty();
-                } else {
-                    c = nc.get();
-                }
-            }
-            return Optional.of(c);
-        }
-
-        private Optional<Case> nextNormalCaseExc(Case c) {
-            Optional<Case> nc = nextCase(c);
-            if (nc.isEmpty()) {
-                return Optional.empty();
-            }
-            return nextNormalCaseInc(nc.get());
+            return nextNormalCaseInc(cases.get(i + 1));
         }
 
         private Optional<Case> firstNormalCase() {
@@ -3638,9 +3628,10 @@ public sealed interface JavaOp extends ExternalizedOp.Externalizable {
             }
 
             // setup for fallthrough
-            for (Case c : cases) {
-                nextCase(c)
-                        .ifPresent(nc -> BranchTarget.setBranchTarget(b.context(), c.action, null, blocks.get(nc.action)));
+            for (int i = 0; i < cases.size() - 1; i++) {
+                Case c = cases.get(i);
+                Case nextCase = cases.get(i + 1);
+                BranchTarget.setBranchTarget(b.context(), c.action, null, blocks.get(nextCase.action));
             }
 
             boolean hasYieldStatements = hasYieldStatements();
