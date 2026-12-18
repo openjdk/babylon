@@ -25,7 +25,12 @@
 package hat.dialect;
 
 import hat.codetypes.TileType;
-import jdk.incubator.code.*;
+import jdk.incubator.code.AbstractOp;
+import jdk.incubator.code.CodeContext;
+import jdk.incubator.code.CodeTransformer;
+import jdk.incubator.code.CodeType;
+import jdk.incubator.code.Op;
+import jdk.incubator.code.Value;
 import jdk.incubator.code.dialect.java.JavaType;
 import jdk.incubator.code.extern.ExternalizedOp;
 import optkl.util.ops.Precedence;
@@ -338,7 +343,7 @@ public class ArithMathOps {
 
     }
 
-    public static class SubOp extends ArithMathOp {
+    public static class SubOp extends ArithMathOp implements Precedence.Additive {
         public static final String NAME = "arith.sub";
 
         public SubOp(ExternalizedOp def) {
@@ -523,6 +528,49 @@ public class ArithMathOps {
         }
     }
 
+    public static class ExpOp extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.exp";
+
+        public ExpOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        ExpOp(ExpOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public ExpOp transform(CodeContext cc, CodeTransformer ot) {
+            return new ExpOp(this, cc);
+        }
+
+        ExpOp(CodeType type, Value tileA) {
+            super(NAME, type, List.of(tileA));
+        }
+    }
+
+    public static class Exp2Op extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.exp2";
+
+        public Exp2Op(ExternalizedOp def) {
+            super(def);
+        }
+
+        Exp2Op(Exp2Op that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public Exp2Op transform(CodeContext cc, CodeTransformer ot) {
+            return new Exp2Op(this, cc);
+        }
+
+        Exp2Op(CodeType type, Value tileA) {
+            super(NAME, type, List.of(tileA));
+        }
+
+    }
+
     static Object getDefaultAttributeValue(ExternalizedOp def, String attributeName) {
         return TileOps.getDefaultAttributeValue(def, attributeName);
     }
@@ -607,6 +655,14 @@ public class ArithMathOps {
 
     public static MaximumOp maximum(CodeType type, Value tileA, Value tileB) {
         return new MaximumOp(type, tileA, tileB);
+    }
+
+    public static ExpOp exp(CodeType type, Value tile) {
+        return new ExpOp(type, tile);
+    }
+
+    public static Exp2Op exp2(CodeType type, Value tile) {
+        return new Exp2Op(type, tile);
     }
 
     private ArithMathOps() {

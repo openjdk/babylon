@@ -161,6 +161,10 @@ public class TileOps {
         return new OffsetOp(typeResult, ptrValue, indexTile);
     }
 
+    public static Op where(CodeType typeResult, Value cond, Value x, Value y) {
+        return new TileWhereOp(typeResult, cond, x, y);
+    }
+
     public abstract static class TOp extends AbstractOp implements ExternalizedOp.Externalizable {
 
         final CodeType resultType;
@@ -768,6 +772,23 @@ public class TileOps {
 
         public boolean withMask() {
             return operands().size() == 3;
+        }
+    }
+
+    public static class TileWhereOp extends TileContextOp implements Precedence.LoadOrConv {
+        public static final String NAME = "tile.where";
+
+        TileWhereOp(TileWhereOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public TileWhereOp transform(CodeContext cc, CodeTransformer ot) {
+            return new TileWhereOp(this, cc);
+        }
+
+        TileWhereOp(CodeType tensorType, Value cond, Value x, Value y) {
+            super(NAME, tensorType, List.of(cond, x, y));
         }
     }
 

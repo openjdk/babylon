@@ -59,10 +59,13 @@ import static hat.TileContext.load;
 import static hat.TileContext.scatter;
 import static hat.TileContext.shape;
 import static hat.TileContext.store;
+import static hat.TileContext.where;
 import static hat.types.Tile.add;
 import static hat.types.Tile.and;
 import static hat.types.Tile.arange;
-import static hat.types.Tile.ceildiv;
+import static hat.types.Tile.cdiv;
+import static hat.types.Tile.exp;
+import static hat.types.Tile.exp2;
 import static hat.types.Tile.full;
 import static hat.types.Tile.greaterThan;
 import static hat.types.Tile.lessThan;
@@ -75,8 +78,10 @@ import static hat.types.Tile.numTiles;
 import static hat.types.Tile.ones;
 import static hat.types.Tile.permute;
 import static hat.types.Tile.reshape;
+import static hat.types.Tile.sub;
 import static hat.types.Tile.sum;
 import static hat.types.Tile.transpose;
+import static hat.types.Tile.truediv;
 import static hat.types.Tile.zeros;
 
 /**
@@ -134,7 +139,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_00() {
+    public void testTile00() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1024;
@@ -169,7 +174,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_01() {
+    public void testTile01() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = Math.powExact(2, 16);
@@ -199,8 +204,8 @@ public class TestTileAPI {
 
         // Calculate bidx and bidy using swizzle
         final int bid = BIDX();
-        final int num_bid_m = ceildiv(M, tm);
-        final int num_bid_n = ceildiv(N, tn);
+        final int num_bid_m = cdiv(M, tm);
+        final int num_bid_n = cdiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
@@ -261,7 +266,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_02() {
+    public void testTile02() {
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
@@ -321,7 +326,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_03() {
+    public void testTile03() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -375,7 +380,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_04() {
+    public void testTile04() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -410,8 +415,8 @@ public class TestTileAPI {
 
         // Calculate bidx and bidy using swizzling
         final int bid = BIDX();
-        final int num_bid_m = ceildiv(M, tm);
-        final int num_bid_n = ceildiv(N, tn);
+        final int num_bid_m = cdiv(M, tm);
+        final int num_bid_n = cdiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
@@ -461,7 +466,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_05() {
+    public void testTile05() {
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
@@ -512,7 +517,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_06() {
+    public void testTile06() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -564,7 +569,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_07() {
+    public void testTile07() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         // Testing square matrices
@@ -593,7 +598,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_08() {
+    public void testTile08() {
         final int M = 1024;
         final int N = 64;
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
@@ -610,8 +615,8 @@ public class TestTileAPI {
     public static void matmulSimpleF16IRangeSwizzling(Tensor2DF16 inputA, Tensor2DF16 inputB, Tensor2DF32 output, final int M, final int N, final int tm, final int tn, final int tk) {
         // Calculate bidx and bidy using swizzle
         final int bid = BIDX();
-        final int num_bid_m = ceildiv(M, tm);
-        final int num_bid_n = ceildiv(N, tn);
+        final int num_bid_m = cdiv(M, tm);
+        final int num_bid_n = cdiv(N, tn);
         final int num_bid_in_group = GROUP_SIZE_M * num_bid_n;
 
         final int group_id = bid / num_bid_in_group;
@@ -643,7 +648,7 @@ public class TestTileAPI {
 
     // Test matmul in FP16 using swizzling and irange.
     @HatTest
-    public void test_hat_tile_09() {
+    public void testTile09() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -693,7 +698,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_10() {
+    public void testTile10() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -745,7 +750,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_11() {
+    public void testTile11() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -806,7 +811,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_12() {
+    public void testTile12() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -872,7 +877,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_13() {
+    public void testTile13() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -908,7 +913,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_14() {
+    public void testTile14() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -937,7 +942,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_15() {
+    public void testTile15() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -967,7 +972,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_16() {
+    public void testTile16() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -998,7 +1003,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_17() {
+    public void testTile17() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1029,7 +1034,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_18() {
+    public void testTile18() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1059,7 +1064,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_19() {
+    public void testTile19() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1090,7 +1095,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_20() {
+    public void testTile20() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1118,7 +1123,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_21() {
+    public void testTile21() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1150,7 +1155,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_22() {
+    public void testTile22() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1178,7 +1183,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_23() {
+    public void testTile23() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1205,7 +1210,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_24() {
+    public void testTile24() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1246,7 +1251,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_25() {
+    public void testTile25() {
         // Check 1D gather/scatter operations.
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
@@ -1306,7 +1311,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_26() {
+    public void testTile26() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1353,7 +1358,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_27() {
+    public void testTile27() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1380,7 +1385,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_28() {
+    public void testTile28() {
         // Testing matrix transpose using 2D gather/scatters for non-square matrices
 
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
@@ -1437,7 +1442,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_29() {
+    public void testTile29() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1480,7 +1485,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_30() {
+    public void testTile30() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1514,7 +1519,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_31() {
+    public void testTile31() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1548,7 +1553,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_32() {
+    public void testTile32() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1587,7 +1592,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_33() {
+    public void testTile33() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1637,7 +1642,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_34() {
+    public void testTile34() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1688,7 +1693,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_35() {
+    public void testTile35() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1736,7 +1741,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_36() {
+    public void testTile36() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 2;
@@ -1770,7 +1775,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_37() {
+    public void testTile37() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1;
@@ -1800,7 +1805,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_38() {
+    public void testTile38() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1840,7 +1845,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_39() {
+    public void testTile39() {
         // This is not a valid test, since we declare axes before the max call.
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
@@ -1877,7 +1882,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_40() {
+    public void testTile40() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1928,7 +1933,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_41() {
+    public void testTile41() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -1976,7 +1981,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_42() {
+    public void testTile42() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 2;
@@ -2010,7 +2015,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_43() {
+    public void testTile43() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 1;
@@ -2040,7 +2045,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_44() {
+    public void testTile44() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -2080,7 +2085,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_45() {
+    public void testTile45() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -2136,7 +2141,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_46() {
+    public void testTile46() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
 
@@ -2186,7 +2191,7 @@ public class TestTileAPI {
     }
 
     @HatTest
-    public void test_hat_tile_47() {
+    public void testTile47() {
         var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
         TestUtils.checkAcceleratorIsSupported(accelerator);
         final int size = 2;
@@ -2195,4 +2200,259 @@ public class TestTileAPI {
         HATAsserts.assertEquals(6, output.array(0), 0.0001f);
         HATAsserts.assertEquals(22, output.array(1), 0.0001f);
     }
+
+    @Reflect
+    public static void testExp1(Tensor result, final int tileSize) {
+        var tile = full(shape(tileSize), 0.0f);
+        var exp = exp(tile);
+        store(result, 0, exp);
+    }
+
+    @Reflect
+    public static void testExp1(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(1, 1), () -> testExp1(output, tileSize));
+    }
+
+    @HatTest
+    public void testTile48() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 16;
+        final int tileSize = 16;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> testExp1(computeContext, output, tileSize));
+
+        // We process only one tile in the parallel kernel for this test
+        for (int i = 0; i < tileSize; i++) {
+            HATAsserts.assertEquals(1.0f, output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testExp2(Tensor input, Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var x = load(input, bidx, tileSize);
+        var y = exp(x);
+        store(result, bidx, y);
+    }
+
+    @Reflect
+    public static void testExp2(ComputeContext computeContext, TensorF32 input, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(input.m(), tileSize), () -> testExp2(input, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile49() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 1024;
+        final int tileSize = 16;
+        TensorF32 input = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        initRandom(input);
+        accelerator.compute((@Reflect Compute) computeContext -> testExp2(computeContext, input, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals(Math.exp(input.array(i)), output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void testEx3(Tensor input, Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var x = load(input, bidx, tileSize);
+        var y = exp2(x);
+        store(result, bidx, y);
+    }
+
+    @Reflect
+    public static void testEx3(ComputeContext computeContext, TensorF32 input, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(input.m(), tileSize), () -> testEx3(input, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile50() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 4096;
+        final int tileSize = 16;
+        TensorF32 input = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+        initRandom(input);
+        accelerator.compute((@Reflect Compute) computeContext -> testEx3(computeContext, input, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals(Math.pow(2, input.array(i)), output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void trueDiv1(Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var tx = Tile.add(bidx * tileSize, arange(tileSize));
+        var x = tx.asType(DType.FLOAT);
+        var ty = full(shape(tileSize), 2);
+        var div = truediv(x, ty);
+        store(result, BIDX(), div);
+    }
+
+    @Reflect
+    public static void trueDiv1(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> trueDiv1(output, tileSize));
+    }
+
+    @HatTest
+    public void testTile51() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 512;
+        final int tileSize = 16;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> trueDiv1(computeContext, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals((i / 2.0f), output.array(i), 0.001f);
+        }
+    }
+
+    // Example ported from the TileGym
+    @Reflect
+    public static void softmax(Tensor input, Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        Tile offsets = arange(tileSize);
+        Tile validRange = lessThan(offsets, tileSize);
+        Tile r = gather(input, indices(bidx, offsets), validRange, 0.0f);
+        var row = r.asType(DType.FLOAT);
+
+        var rowMax = max(row, 0, true);
+        var numerator = exp(sub(row, rowMax));
+        var denominator = sum(numerator, 0, true);
+
+        var softmax = truediv(numerator, denominator);
+        scatter(result, indices(bidx, offsets), softmax, validRange);
+    }
+
+    // Method extracted from FlashAttention sequential test
+    public static void computeSoftmax(Tensor2DF32 input, Tensor2DF32 output) {
+        for (int i = 0; i < input.m(); i++) {
+            float max = Float.NEGATIVE_INFINITY;
+            for (int j = 0; j < input.n(); j++) {
+                max = Math.max(max, input.array((long) i * input.n() + j));
+            }
+            float sum = 0.0f;
+            for (int j = 0; j < input.n(); j++) {
+                sum += (float) Math.exp(input.array((long) i * input.n() + j) - max);
+            }
+            for (int j = 0; j < input.n(); j++) {
+                float numerator = (float) Math.exp(input.array((long) i * input.n() + j) - max);
+                float softmaxValue = numerator / sum;
+                output.array((long) i * input.n() + j, softmaxValue);
+            }
+        }
+    }
+
+    @Reflect
+    public static void softmax(ComputeContext computeContext, Tensor2DF32 input, Tensor2DF32 result, final int tileSize) {
+        // We need to launch tileSize * input.m() threads. Each thread-block will compute a tile.
+        computeContext.dispatchTile(NDRange.of1D(input.m() * tileSize, tileSize),
+                () -> softmax(input, result, tileSize));
+    }
+
+    @HatTest
+    public void testTile52() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 512;
+        final int N = 16;
+        final int tileSize = 16;
+        Tensor2DF32 input = Tensor2DF32.create(accelerator, size, N);
+        Tensor2DF32 output = Tensor2DF32.create(accelerator, size, N);
+        initRandom(input);
+
+        accelerator.compute((@Reflect Compute) computeContext -> softmax(computeContext, input, output, tileSize));
+
+        Tensor2DF32 seq = Tensor2DF32.create(accelerator, size, N);
+        computeSoftmax(input, seq);
+
+        for (int i = 0; i < size; i++) {
+            for (int j = 0; j < N; j++) {
+                HATAsserts.assertEquals(seq.array(i * N + j), output.array(i * N + j), 0.001f);
+            }
+        }
+    }
+
+    @Reflect
+    public static void where1(Tensor inputA, Tensor inputB, Tensor result, final int tileSize) {
+        var tx = load(inputA, BIDX(), tileSize);
+        var ty = load(inputB, BIDX(), tileSize);
+
+        // computes input tile X > 10
+        var condition = greaterThan(tx, 10.0f);
+
+        // if input values are > 10 set the values in ty, otherwise, tx
+        var r = where(condition, ty, tx);
+
+        store(result, BIDX(), r);
+    }
+
+    @Reflect
+    public static void where1(ComputeContext computeContext, TensorF32 inputA, TensorF32 inputB, TensorF32 result, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> where1(inputA, inputB, result, tileSize));
+    }
+
+    @HatTest
+    public void testTile53() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 2048;
+        final int tileSize = 16;
+        TensorF32 inputA = TensorF32.create(accelerator, size);
+        TensorF32 inputB = TensorF32.create(accelerator, size);
+        initRandomRange(inputA, 11.0f, 100.0f);
+        initRandomRange(inputB, -100.0f, 0.0f);
+
+        TensorF32 output = TensorF32.create(accelerator, size);
+
+        accelerator.compute((@Reflect Compute) computeContext -> where1(computeContext, inputA, inputB, output, tileSize));
+
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals(inputB.array(i), output.array(i), 0.001f);
+        }
+    }
+
+    @HatTest
+    public void testTile54() {
+        // Where check with split half/half within the same tensor
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 8192;
+        final int tileSize = 128;
+        TensorF32 inputA = TensorF32.create(accelerator, size);
+        TensorF32 inputB = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+
+        // Let's do half tensor below 10 and half above
+        Random r = new Random();
+        for (int i = 0; i < size; i++) {
+
+            float f;
+            if (i < size / 2) {
+                f = r.nextFloat(0, 10);
+            } else {
+                f = r.nextFloat(10, 100);
+            }
+
+            inputA.array(i, f);
+            inputB.array(i, 50);
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> where1(computeContext, inputA, inputB, output, tileSize));
+
+        for (int i = 0; i < size; i++) {
+            float actual = inputB.array(i);
+            if (i < size / 2) {
+                actual = inputA.array(i);
+            }
+            HATAsserts.assertEquals(actual, output.array(i), 0.001f);
+        }
+    }
+
+
 }
