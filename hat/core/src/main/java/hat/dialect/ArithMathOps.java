@@ -568,7 +568,90 @@ public class ArithMathOps {
         Exp2Op(CodeType type, Value tileA) {
             super(NAME, type, List.of(tileA));
         }
+    }
 
+    public static class SqrtOp extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.sqrt";
+
+        public SqrtOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        SqrtOp(SqrtOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public SqrtOp transform(CodeContext cc, CodeTransformer ot) {
+            return new SqrtOp(this, cc);
+        }
+
+        SqrtOp(CodeType type, Value tileA) {
+            super(NAME, type, List.of(tileA));
+        }
+    }
+
+    public static class RsqrtOp extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.rsqrt";
+
+        public RsqrtOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        RsqrtOp(RsqrtOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public RsqrtOp transform(CodeContext cc, CodeTransformer ot) {
+            return new RsqrtOp(this, cc);
+        }
+
+        RsqrtOp(CodeType type, Value tileA) {
+            super(NAME, type, List.of(tileA));
+        }
+    }
+
+    public static class LogOp extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.log";
+
+        public LogOp(ExternalizedOp def) {
+            super(def);
+        }
+
+        LogOp(LogOp that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public LogOp transform(CodeContext cc, CodeTransformer ot) {
+            return new LogOp(this, cc);
+        }
+
+        LogOp(CodeType type, Value tileA) {
+            super(NAME, type, List.of(tileA));
+        }
+    }
+
+    public static class Log2Op extends ArithMathOp implements Precedence.Invoke {
+        public static final String NAME = "arith.log2";
+
+        public Log2Op(ExternalizedOp def) {
+            super(def);
+        }
+
+        Log2Op(Log2Op that, CodeContext cc) {
+            super(that, cc);
+        }
+
+        @Override
+        public Log2Op transform(CodeContext cc, CodeTransformer ot) {
+            return new Log2Op(this, cc);
+        }
+
+        Log2Op(CodeType type, Value tileA) {
+            super(NAME, type, List.of(tileA));
+        }
     }
 
     static Object getDefaultAttributeValue(ExternalizedOp def, String attributeName) {
@@ -663,6 +746,22 @@ public class ArithMathOps {
 
     public static Exp2Op exp2(CodeType type, Value tile) {
         return new Exp2Op(type, tile);
+    }
+
+    public static SqrtOp sqrt(CodeType type, Value tile) {
+        return new SqrtOp(type, tile);
+    }
+
+    public static RsqrtOp rsqrt(CodeType type, Value tile) {
+        return new RsqrtOp(type, tile);
+    }
+
+    public static LogOp log(CodeType type, Value tile) {
+        return new LogOp(type, tile);
+    }
+
+    public static Log2Op log2(CodeType type, Value tile) {
+        return new Log2Op(type, tile);
     }
 
     private ArithMathOps() {

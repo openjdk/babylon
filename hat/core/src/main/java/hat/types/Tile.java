@@ -178,6 +178,42 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
     }
 
     /**
+     * Performs sqrt of the input tile
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile sqrt(Tile tile) {
+        throw new UnsupportedOperationException("Tile.sqrt is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs rsqrt of the input tile
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile rsqrt(Tile tile) {
+        throw new UnsupportedOperationException("Tile.rsqrt is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs log on a tile
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile log(Tile tile) {
+        throw new UnsupportedOperationException("Tile.log is a compiler intrinsic.");
+    }
+
+    /**
+     * Performs log2 on a tile
+     * @param tile input tile
+     * @return {@link Tile}
+     */
+    public static Tile log2(Tile tile) {
+        throw new UnsupportedOperationException("Tile.log2 is a compiler intrinsic.");
+    }
+
+    /**
      * True division aTile / bTile
      *
      * @param aTile numerator tile

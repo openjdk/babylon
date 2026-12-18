@@ -38,12 +38,14 @@ import hat.buffer.TensorF32;
 import hat.test.annotation.HatTest;
 import hat.test.engine.TestUtils;
 import hat.test.exceptions.HATAsserts;
+import hat.types.F16;
 import hat.types.Tile;
 import jdk.incubator.code.Reflect;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.IntStream;
 
 import static hat.TileContext.BIDX;
 import static hat.TileContext.BIDY;
@@ -69,15 +71,20 @@ import static hat.types.Tile.exp2;
 import static hat.types.Tile.full;
 import static hat.types.Tile.greaterThan;
 import static hat.types.Tile.lessThan;
+import static hat.types.Tile.log;
+import static hat.types.Tile.log2;
 import static hat.types.Tile.max;
 import static hat.types.Tile.maximum;
 import static hat.types.Tile.min;
 import static hat.types.Tile.minimum;
 import static hat.types.Tile.mma;
+import static hat.types.Tile.mul;
 import static hat.types.Tile.numTiles;
 import static hat.types.Tile.ones;
 import static hat.types.Tile.permute;
 import static hat.types.Tile.reshape;
+import static hat.types.Tile.rsqrt;
+import static hat.types.Tile.sqrt;
 import static hat.types.Tile.sub;
 import static hat.types.Tile.sum;
 import static hat.types.Tile.transpose;
@@ -2452,6 +2459,192 @@ public class TestTileAPI {
             }
             HATAsserts.assertEquals(actual, output.array(i), 0.001f);
         }
+    }
+
+    @Reflect
+    public static void vectorMulTile(Tensor inputA, Tensor inputB, Tensor output, final int tileSize) {
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize);
+        var tileB = load(inputB, pid, tileSize);
+        var result = mul(tileA, tileB);
+        store(output, pid, result);
+    }
+
+    @Reflect
+    public static void vectorMulTile(ComputeContext computeContext, TensorF16 inputA, TensorF16 inputB, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> vectorMulTile(inputA, inputB, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile55() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = Math.powExact(2, 18);
+        final int tileSize = 128;
+        TensorF16 inputA = TensorF16.create(accelerator, size);
+        TensorF16 inputB = TensorF16.create(accelerator, size);
+        TensorF16 result = TensorF16.create(accelerator, size);
+
+        // Fill data
+        Random r = new Random(71);
+        for (int i = 0; i < size; i++) {
+            inputA.array(i, F16.floatToF16(r.nextFloat()).value());
+            inputB.array(i, F16.floatToF16(r.nextFloat()).value());
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> vectorMulTile(computeContext, inputA, inputB, result, tileSize));
+
+        IntStream.range(0, size).forEach(i -> {
+            var a = Float.float16ToFloat(inputA.array(i));
+            var b = Float.float16ToFloat(inputB.array(i));
+            HATAsserts.assertEquals(a * b, Float.float16ToFloat(result.array(i)), 0.001f);
+        });
+    }
+
+    @Reflect
+    public static void vectorSqrt(Tensor inputA, Tensor output, final int tileSize) {
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize);
+        var result = sqrt(tileA);
+        store(output, pid, result);
+    }
+
+    @Reflect
+    public static void vectorSqrt(ComputeContext computeContext, TensorF16 inputA, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> vectorSqrt(inputA, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile56() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = Math.powExact(2, 18);
+        final int tileSize = 128;
+        TensorF16 inputA = TensorF16.create(accelerator, size);
+        TensorF16 result = TensorF16.create(accelerator, size);
+
+        // Fill data
+        Random r = new Random(71);
+        for (int i = 0; i < size; i++) {
+            inputA.array(i, F16.floatToF16(r.nextFloat()).value());
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> vectorSqrt(computeContext, inputA, result, tileSize));
+
+        IntStream.range(0, size).forEach(i -> {
+            var a = Float.float16ToFloat(inputA.array(i));
+            HATAsserts.assertEquals(Math.sqrt(a), Float.float16ToFloat(result.array(i)), 0.001f);
+        });
+    }
+
+    @Reflect
+    public static void vectorRsqrt(Tensor inputA, Tensor output, final int tileSize) {
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize);
+        var result = rsqrt(tileA);
+        store(output, pid, result);
+    }
+
+    @Reflect
+    public static void vectorRsqrt(ComputeContext computeContext, TensorF16 inputA, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> vectorRsqrt(inputA, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile57() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = Math.powExact(2, 18);
+        final int tileSize = 128;
+        TensorF16 inputA = TensorF16.create(accelerator, size);
+        TensorF16 result = TensorF16.create(accelerator, size);
+
+        // Fill data
+        Random r = new Random(71);
+        for (int i = 0; i < size; i++) {
+            inputA.array(i, F16.floatToF16(r.nextFloat()).value());
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> vectorRsqrt(computeContext, inputA, result, tileSize));
+
+        IntStream.range(0, size).forEach(i -> {
+            var a = Float.float16ToFloat(inputA.array(i));
+            var f = Float.floatToFloat16(1/ (float)Math.sqrt(a));
+            HATAsserts.assertEquals((f), result.array(i), 0.01f);
+        });
+    }
+
+    @Reflect
+    public static void vectorLog(Tensor inputA, Tensor output, final int tileSize) {
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize);
+        var result = log(tileA);
+        store(output, pid, result);
+    }
+
+    @Reflect
+    public static void vectorLog(ComputeContext computeContext, TensorF16 inputA, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> vectorLog(inputA, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile58() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = Math.powExact(2, 18);
+        final int tileSize = 128;
+        TensorF16 inputA = TensorF16.create(accelerator, size);
+        TensorF16 result = TensorF16.create(accelerator, size);
+
+        // Fill data
+        Random r = new Random(71);
+        for (int i = 0; i < size; i++) {
+            inputA.array(i, F16.floatToF16(r.nextFloat()).value());
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> vectorLog(computeContext, inputA, result, tileSize));
+
+        IntStream.range(0, size).forEach(i -> {
+            var a = Float.float16ToFloat(inputA.array(i));
+            HATAsserts.assertEquals(Math.log(a), Float.float16ToFloat(result.array(i)), 0.01f);
+        });
+    }
+
+
+    @Reflect
+    public static void vectorLog2(Tensor inputA, Tensor output, final int tileSize) {
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize);
+        var result = log2(tileA);
+        store(output, pid, result);
+    }
+
+    @Reflect
+    public static void vectorLog2(ComputeContext computeContext, TensorF16 inputA, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> vectorLog2(inputA, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile59() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = Math.powExact(2, 18);
+        final int tileSize = 128;
+        TensorF16 inputA = TensorF16.create(accelerator, size);
+        TensorF16 result = TensorF16.create(accelerator, size);
+
+        // Fill data
+        Random r = new Random(71);
+        for (int i = 0; i < size; i++) {
+            inputA.array(i, F16.floatToF16(r.nextFloat()).value());
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> vectorLog2(computeContext, inputA, result, tileSize));
+
+        IntStream.range(0, size).forEach(i -> {
+            var a = Float.float16ToFloat(inputA.array(i));
+            HATAsserts.assertEquals((Math.log(a) / Math.log(2.0)), Float.float16ToFloat(result.array(i)), 0.01f);
+        });
     }
 
 
