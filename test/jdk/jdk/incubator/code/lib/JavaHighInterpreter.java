@@ -245,9 +245,6 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
 
     private OpEffect executeAction(JavaOp.SwitchOp op, JavaOp.SwitchOp.Case c, Env e) {
         int i = op.cases().indexOf(c);
-        if (i == -1) {
-            throw new InterpreterException("Case not part of the SwitchOp");
-        }
         ListIterator<JavaOp.SwitchOp.Case> iterator = op.cases().listIterator(i);
         while (iterator.hasNext()) {
             TerminatingOpEffect effect = executeBody(iterator.next().action(), List.of(), e);
