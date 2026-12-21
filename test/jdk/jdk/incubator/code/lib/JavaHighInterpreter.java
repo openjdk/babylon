@@ -34,8 +34,6 @@ import jdk.incubator.code.dialect.java.MethodRef;
 import java.lang.invoke.MethodHandles;
 import java.util.*;
 
-import static jdk.incubator.code.dialect.java.JavaType.BOOLEAN;
-
 class JavaHighInterpreter extends AbstractJavaInterpreter {
     private final JavaLowInterpreter javaLowInterpreter;
 
@@ -199,49 +197,10 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         }
     }
 
-    static boolean isDefaultLabel(Body labelBody) {
-        return labelBody != null &&
-                labelBody.blocks().size() == 1 &&
-                labelBody.entryBlock().parameters().isEmpty() &&
-                labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yop &&
-                yop.yieldValue().declaringElement() instanceof CoreOp.ConstantOp cop &&
-                cop.resultType().equals(BOOLEAN) &&
-                cop.value() instanceof Boolean trueValue && trueValue;
-    }
-
-    static boolean isNullLabel(Body labelBody) {
-        //@@@ when op pattern matching is ready, we can use it
-        return labelBody != null &&
-                labelBody.blocks().size() == 1 &&
-                labelBody.entryBlock().terminatingOp() instanceof CoreOp.YieldOp yieldOp &&
-                yieldOp.yieldValue() instanceof Op.Result opr &&
-                opr.op() instanceof JavaOp.EqOp eqOp &&
-                eqOp.operands().stream().anyMatch(v -> v instanceof Op.Result r && r.op() instanceof CoreOp.ConstantOp cop
-                        && cop.value() == null);
-    }
-
-    static int findDefLabelIdx(JavaOp.SwitchOp swOp) {
-        for (int i = 0; i < swOp.bodies().size(); i += 2) {
-            if (isDefaultLabel(swOp.bodies().get(i))) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    static int findNullLabelIdx(JavaOp.SwitchOp swOp) {
-        for (int i = 0; i < swOp.bodies().size(); i += 2) {
-            if (isNullLabel(swOp.bodies().get(i))) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
     static final Set<Class<?>> PRIMITIVE_WRAPPERS = Set.of(Byte.class, Short.class,
             Character.class, Integer.class, Long.class, Float.class, Double.class, Boolean.class);
 
-    static boolean isEnhancedSwitchStat(JavaOp.SwitchStatementOp op, int nullLabelIdx, Env e) {
+    static boolean isEnhancedSwitchStat(JavaOp.SwitchStatementOp op, Env e) {
         /*
             An enhanced switch statement is one where either (i) the type of the selector expression is not
             char, byte, short, int, Character, Byte, Short, Integer, String, or an enum type,
@@ -253,7 +212,7 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         Class<?> selClass = sel.getClass();
         return (!selClass.isPrimitive() && !PRIMITIVE_WRAPPERS.contains(selClass) &&
                 !selClass.equals(String.class) && !selClass.isEnum()) ||
-                (casePatternPresent(op) || nullLabelIdx != -1);
+                (casePatternPresent(op) || op.nullCase().isPresent());
 
     }
 
@@ -284,55 +243,62 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
         }
     }
 
-    private OpEffect executeAction(JavaOp.SwitchOp op, int actionIdx, Env e) {
-        while (actionIdx < op.bodies().size()) {
-            TerminatingOpEffect effect = executeBody(op.bodies().get(actionIdx), List.of(), e);
+    private OpEffect executeAction(JavaOp.SwitchOp op, JavaOp.SwitchOp.Case c, Env e) {
+        int i = op.cases().indexOf(c);
+        ListIterator<JavaOp.SwitchOp.Case> iterator = op.cases().listIterator(i);
+        while (iterator.hasNext()) {
+            TerminatingOpEffect effect = executeBody(iterator.next().action(), List.of(), e);
             switch (effect.terminatingOp()) {
                 case CoreOp.YieldOp _, JavaOp.YieldOp _, JavaOp.BreakOp _ -> {
                     return new OpResultEffect(effect.operands().isEmpty() ? null : effect.operands().getFirst(), e);
                 }
-                case JavaOp.SwitchFallthroughOp _ -> actionIdx += 2;
+                case JavaOp.SwitchFallthroughOp _ -> {
+                    if (!iterator.hasNext()) {
+                        throw new InterpreterException("Fallthrough can't appear in the last case");
+                    }
+                }
                 default -> {
                     return effect;
                 }
             }
         }
-        throw new InterpreterException("Switch action index out of bound");
+        throw new InternalError("Should not reach here");
     }
 
     private OpEffect executeSwitchOp(JavaOp.SwitchOp op, Env e) {
         List<Value> operands = op.operands();
         Value sel = operands.get(0);
-        int defLabelIdx = findDefLabelIdx(op);
-        int nullLabelIdx = findNullLabelIdx(op);
+        Optional<JavaOp.SwitchOp.Case> nullCase = op.nullCase();
+        Optional<JavaOp.SwitchOp.Case> defaultCase = op.defaultCase();
         if (e.valueOf(sel) == null) {
-            if (nullLabelIdx != -1) {
-                return executeAction(op, nullLabelIdx + 1, e);
+            if (nullCase.isPresent()) {
+                return executeAction(op, nullCase.get(), e);
             } else {
                 return new TerminatingOpEffect(FAKE_THROW_OP, List.of(new NullPointerException()), e);
             }
         }
 
-        int i;
-        for (i = 0; i < op.bodies().size(); i+=2) {
-            if (i == defLabelIdx || i == nullLabelIdx) {
+        JavaOp.SwitchOp.Case matchingCase = null;
+        for (JavaOp.SwitchOp.Case c : op.cases()) {
+            if (c.isDefault() || c.isNull()) {
                 continue;
             }
-            TerminatingOpEffect effect = executeBody(op.bodies().get(i), e.valuesOf(operands), e);
+            TerminatingOpEffect effect = executeBody(c.predicate(), e.valuesOf(operands), e);
             Optional<Boolean> b = processBooleanEffect(effect);
             if (b.isEmpty()) {
                 return effect;
             }
             if (b.get()) {
+                matchingCase = c;
                 break;
             }
         }
 
-        if (i >= op.bodies().size()) {
-            if (defLabelIdx != -1) {
-                i = defLabelIdx;
+        if (matchingCase == null) {
+            if (defaultCase.isPresent()) {
+                matchingCase = defaultCase.get();
             } else if (op instanceof JavaOp.SwitchExpressionOp ||
-                    isEnhancedSwitchStat((JavaOp.SwitchStatementOp) op, nullLabelIdx, e)) {
+                    isEnhancedSwitchStat((JavaOp.SwitchStatementOp) op, e)) {
                 return new TerminatingOpEffect(FAKE_THROW_OP,
                         List.of(new MatchException("Non-exhaustive switch", null)), e);
             } else {
@@ -341,7 +307,7 @@ class JavaHighInterpreter extends AbstractJavaInterpreter {
             }
         }
 
-        return executeAction(op, i + 1, e);
+        return executeAction(op, matchingCase, e);
     }
 
     private OpEffect executeContinueOp(JavaOp.ContinueOp continueOp, Env e) {
