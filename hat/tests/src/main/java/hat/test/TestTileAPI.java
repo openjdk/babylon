@@ -2647,5 +2647,45 @@ public class TestTileAPI {
         });
     }
 
+    @Reflect
+    public static void tilePrecedence(Tensor inputA, Tensor inputB, Tensor output, final int tileSize) {
+        final var pid = BIDX();
+        var tileA = load(inputA, pid, tileSize);
+        var tileB = load(inputB, pid, tileSize);
+        var result = mul(add(tileA, tileB), sub(tileB, tileA));
+        store(output, pid, result);
+    }
+
+    @Reflect
+    public static void tilePrecedence(ComputeContext computeContext, TensorF16 inputA, TensorF16 inputB, TensorF16 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(inputA.m(), tileSize), () -> tilePrecedence(inputA, inputB, output, tileSize));
+    }
+
+    @HatTest
+    public void testTile60() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = Math.powExact(2, 18);
+        final int tileSize = 128;
+        TensorF16 inputA = TensorF16.create(accelerator, size);
+        TensorF16 inputB = TensorF16.create(accelerator, size);
+        TensorF16 result = TensorF16.create(accelerator, size);
+
+        // Fill data
+        Random r = new Random(71);
+        for (int i = 0; i < size; i++) {
+            inputA.array(i, F16.floatToF16(r.nextFloat()).value());
+            inputB.array(i, F16.floatToF16(r.nextFloat()).value());
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> tilePrecedence(computeContext, inputA, inputB, result, tileSize));
+
+        IntStream.range(0, size).forEach(i -> {
+            var a = Float.float16ToFloat(inputA.array(i));
+            var b = Float.float16ToFloat(inputB.array(i));
+            var o = (a + b) * (b - a);
+            HATAsserts.assertEquals(o, Float.float16ToFloat(result.array(i)), 0.001f);
+        });
+    }
 
 }
