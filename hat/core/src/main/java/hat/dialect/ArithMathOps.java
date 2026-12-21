@@ -255,7 +255,7 @@ public class ArithMathOps {
 
     }
 
-    public static class TransposeOp extends ArithMathOp {
+    public static class TransposeOp extends ArithMathOp implements Precedence.Invoke {
         public static final String NAME = "arith.transpose";
 
         public TransposeOp(ExternalizedOp def) {
@@ -277,7 +277,7 @@ public class ArithMathOps {
 
     }
 
-    public static class ReshapeOp extends ArithMathOp {
+    public static class ReshapeOp extends ArithMathOp implements Precedence.Invoke {
         public static final String NAME = "arith.reshape";
 
         public ReshapeOp(ExternalizedOp def) {
@@ -299,7 +299,7 @@ public class ArithMathOps {
 
     }
 
-    public static class PermuteOp extends ArithMathOp {
+    public static class PermuteOp extends ArithMathOp implements Precedence.Invoke {
         public static final String NAME = "arith.permute";
 
         public PermuteOp(ExternalizedOp def) {
@@ -364,7 +364,7 @@ public class ArithMathOps {
         }
     }
 
-    public static class MulOp extends ArithMathOp {
+    public static class MulOp extends ArithMathOp implements Precedence.Multiplicative {
         public static final String NAME = "arith.mul";
 
         public MulOp(ExternalizedOp def) {
@@ -385,7 +385,7 @@ public class ArithMathOps {
         }
     }
 
-    public static class CDivOp extends ArithMathOp {
+    public static class CDivOp extends ArithMathOp implements Precedence.Multiplicative {
         public static final String NAME = "arith.cdiv";
 
         public CDivOp(ExternalizedOp def) {
@@ -406,7 +406,7 @@ public class ArithMathOps {
         }
     }
 
-    public static class MaxOp extends ArithMathOp {
+    public static class MaxOp extends ArithMathOp implements Precedence.Invoke {
         public static final String NAME = "arith.max";
 
         public MaxOp(ExternalizedOp def) {
@@ -435,7 +435,7 @@ public class ArithMathOps {
         }
     }
 
-    public static class MinOp extends ArithMathOp {
+    public static class MinOp extends ArithMathOp implements Precedence.Invoke {
         public static final String NAME = "arith.min";
 
         public MinOp(ExternalizedOp def) {
@@ -464,7 +464,7 @@ public class ArithMathOps {
         }
     }
 
-    public static class TrueDivOp extends ArithMathOp {
+    public static class TrueDivOp extends ArithMathOp implements Precedence.Multiplicative {
         public static final String NAME = "arith.truediv";
 
         public TrueDivOp(ExternalizedOp def) {

@@ -1333,9 +1333,9 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder tileAddOp(AddOp tileAddOp) {
-        return recurseResultOrThrow(tileAddOp.operands().getFirst())
+        return parenthesisIfNeeded(tileAddOp, tileAddOp.operands().getFirst().asResult().op())
                 .sp().plus().sp()
-                .recurseResultOrThrow(tileAddOp.operands().get(1));
+                .parenthesisIfNeeded(tileAddOp, tileAddOp.operands().getLast().asResult().op());
     }
 
     @Override
@@ -1536,28 +1536,28 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder lessThanOp(LessThanOp lessThanOp) {
-        return recurseResultOrThrow(lessThanOp.operands().getFirst())
+        return parenthesisIfNeeded(lessThanOp, lessThanOp.operands().getFirst().asResult().op())
                 .sp().lt().sp()
-                .recurseResultOrThrow(lessThanOp.operands().getLast());
+                .parenthesisIfNeeded(lessThanOp, lessThanOp.operands().getLast().asResult().op());
     }
 
     @Override
     public CudaHATKernelBuilder greaterThanOp(GreaterThanOp greaterThanOp) {
-        return recurseResultOrThrow(greaterThanOp.operands().getFirst())
+        return parenthesisIfNeeded(greaterThanOp, greaterThanOp.operands().getFirst().asResult().op())
                 .sp().gt().sp()
-                .recurseResultOrThrow(greaterThanOp.operands().getLast());
+                .parenthesisIfNeeded(greaterThanOp, greaterThanOp.operands().getLast().asResult().op());
     }
 
     @Override
     public CudaHATKernelBuilder andOp(AndOp andOp) {
-        return recurseResultOrThrow(andOp.operands().getFirst())
+        return parenthesisIfNeeded(andOp, andOp.operands().getFirst().asResult().op())
                 .sp().ampersand().sp()
                 .parenthesisIfNeeded(andOp, andOp.operands().getLast().asResult().op());
     }
 
     @Override
     public CudaHATKernelBuilder orOp(OrOp orOp) {
-        return recurseResultOrThrow(orOp.operands().getFirst())
+        return parenthesisIfNeeded(orOp, orOp.operands().getFirst().asResult().op())
                 .sp().bitwiseOR().sp()
                 .parenthesisIfNeeded(orOp, orOp.operands().getLast().asResult().op());
     }
@@ -1673,16 +1673,16 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder tileSubOp(ArithMathOps.SubOp subOp) {
-        return recurseResultOrThrow(subOp.operands().getFirst())
+        return parenthesisIfNeeded(subOp, subOp.operands().getFirst().asResult().op())
                 .sp().minus().sp()
-                .recurseResultOrThrow(subOp.operands().getLast());
+                .parenthesisIfNeeded(subOp, subOp.operands().getLast().asResult().op());
     }
 
     @Override
     public CudaHATKernelBuilder tileMulOp(ArithMathOps.MulOp mulOp) {
-        return recurseResultOrThrow(mulOp.operands().getFirst())
+        return parenthesisIfNeeded(mulOp, mulOp.operands().getFirst().asResult().op())
                 .sp().mul().sp()
-                .recurseResultOrThrow(mulOp.operands().getLast());
+                .parenthesisIfNeeded(mulOp, mulOp.operands().getLast().asResult().op());
     }
 
     @Override
