@@ -1177,7 +1177,8 @@ public class TestTileArithmetic {
         var x = tx.asType(DType.FLOAT);
         var ty = full(shape(tileSize), 2);
         final RoundingMode roundingMode = RoundingMode.RZ;
-        var addition = mul(x, ty, roundingMode);
+        final RoundingMode roundingMode2 = roundingMode;  // Keep this for testing
+        var addition = mul(x, ty, roundingMode2);
         store(result, BIDX(), addition);
     }
 
