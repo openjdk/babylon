@@ -25,6 +25,7 @@
 package hat.phases;
 
 import hat.DType;
+import hat.RoundingMode;
 import hat.TileContext;
 import hat.codetypes.AxesType;
 import hat.codetypes.ConstantType;
@@ -502,10 +503,35 @@ public class TileTransformer {
                             block.context().getValue(tensorB))));
         }
 
+        public Value add(CodeType type, Op.Result result,
+                         CodeType typeA, Value tensorA,
+                         CodeType typeB, Value tensorB,
+                         CodeType roundingType, Value rounding) {
+            return addOrThrow(type,
+                    () -> block.add(ArithMathOps.add(type,
+                            block.context().getValue(tensorA),
+                            block.context().getValue(tensorB),
+                            block.context().getValue(rounding))));
+        }
+
         public Value sub(CodeType type, Op.Result result,
                          CodeType typeA, Value tensorA,
                          CodeType typeB, Value tensorB) {
-            return addOrThrow(type, () -> block.add(ArithMathOps.sub(type, block.context().getValue(tensorA), block.context().getValue(tensorB))));
+            return addOrThrow(type,
+                    () -> block.add(ArithMathOps.sub(type,
+                            block.context().getValue(tensorA),
+                            block.context().getValue(tensorB))));
+        }
+
+        public Value sub(CodeType type, Op.Result result,
+                         CodeType typeA, Value tensorA,
+                         CodeType typeB, Value tensorB,
+                         CodeType roundingType, Value rounding) {
+            return addOrThrow(type,
+                    () -> block.add(ArithMathOps.sub(type,
+                            block.context().getValue(tensorA),
+                            block.context().getValue(tensorB),
+                            block.context().getValue(rounding))));
         }
 
         public Value mul(CodeType type, Op.Result result,
@@ -514,6 +540,17 @@ public class TileTransformer {
             return addOrThrow(type,
                     () -> block.add(ArithMathOps.mul(type, block.context().getValue(tensorA),
                             block.context().getValue(tensorB))));
+        }
+
+        public Value mul(CodeType type, Op.Result result,
+                         CodeType typeA, Value tensorA,
+                         CodeType typeB, Value tensorB,
+                         CodeType roundingType, Value rounding) {
+            return addOrThrow(type,
+                    () -> block.add(ArithMathOps.mul(type,
+                            block.context().getValue(tensorA),
+                            block.context().getValue(tensorB),
+                            block.context().getValue(rounding))));
         }
 
         public Value cdiv(CodeType type, Op.Result result,
@@ -592,6 +629,16 @@ public class TileTransformer {
             return addOrThrow(type, () -> block.add(ArithMathOps.truediv(type,
                     block.context().getValue(tensorA),
                     block.context().getValue(tensorB))));
+        }
+
+        public Value truediv(CodeType type, Op.Result result,
+                             CodeType typeA, Value tensorA,
+                             CodeType typeB, Value tensorB,
+                             CodeType typeRounding, Value rounding) {
+            return addOrThrow(type, () -> block.add(ArithMathOps.truediv(type,
+                    block.context().getValue(tensorA),
+                    block.context().getValue(tensorB),
+                    block.context().getValue(rounding))));
         }
 
         public Value numTiles(CodeType type, Op.Result result,
@@ -791,6 +838,14 @@ public class TileTransformer {
             return block.add(ArithMathOps.exp(typeResult, block.context().getValue(tile)));
         }
 
+        public Value exp(CodeType typeResult, Op.Result result,
+                         CodeType tileType, Value tile,
+                         CodeType roundingType, Value rounding) {
+            return block.add(ArithMathOps.exp(typeResult,
+                    block.context().getValue(tile),
+                    block.context().getValue(rounding)));
+        }
+
         public Value exp2(CodeType typeResult, Op.Result result,
                          CodeType tileType, Value tile) {
             return block.add(ArithMathOps.exp2(typeResult, block.context().getValue(tile)));
@@ -809,6 +864,14 @@ public class TileTransformer {
         public Value sqrt(CodeType typeResult, Op.Result result,
                           CodeType tileType, Value tile) {
             return block.add(ArithMathOps.sqrt(typeResult, block.context().getValue(tile)));
+        }
+
+        public Value sqrt(CodeType typeResult, Op.Result result,
+                          CodeType tileType, Value tile,
+                          CodeType roundingType, Value rounding) {
+            return block.add(ArithMathOps.sqrt(typeResult,
+                    block.context().getValue(tile),
+                    block.context().getValue(rounding)));
         }
 
         public Value rsqrt(CodeType typeResult, Op.Result result,
@@ -1308,12 +1371,24 @@ public class TileTransformer {
             return binary(inferConstantType(t1), inferConstantType(t2));
         }
 
+        public static CodeType add(CodeType t1, CodeType t2, CodeType roundingMode) {
+            return checkTileFloat(binary(inferConstantType(t1), inferConstantType(t2)), roundingMode);
+        }
+
         public static CodeType sub(CodeType t1, CodeType t2) {
             return binary(inferConstantType(t1), inferConstantType(t2));
         }
 
+        public static CodeType sub(CodeType t1, CodeType t2, CodeType rounding) {
+            return checkTileFloat(binary(inferConstantType(t1), inferConstantType(t2)), rounding);
+        }
+
         public static CodeType mul(CodeType t1, CodeType t2) {
             return binary(inferConstantType(t1), inferConstantType(t2));
+        }
+
+        public static CodeType mul(CodeType t1, CodeType t2, CodeType rounding) {
+            return checkTileFloat(binary(inferConstantType(t1), inferConstantType(t2)), rounding);
         }
 
         public static CodeType div(CodeType t1, CodeType t2) {
@@ -1614,12 +1689,20 @@ public class TileTransformer {
             return unary(tile, "exp");
         }
 
+        public static CodeType exp(CodeType tile, CodeType roundingMode) {
+            return checkTileFloat(unary(tile, "exp"));
+        }
+
         public static CodeType exp2(CodeType tile) {
             return unary(tile, "exp2");
         }
 
         public static CodeType sqrt(CodeType tile) {
             return unary(tile, "sqrt");
+        }
+
+        public static CodeType sqrt(CodeType tile, CodeType roundingMode) {
+            return checkTileFloat(unary(tile, "sqrt"));
         }
 
         public static CodeType rsqrt(CodeType tile) {
@@ -1636,6 +1719,10 @@ public class TileTransformer {
 
         public static CodeType truediv(CodeType t1, CodeType t2) {
             return binary(inferConstantType(t1), inferConstantType(t2));
+        }
+
+        public static CodeType truediv(CodeType t1, CodeType t2, CodeType rounding) {
+            return checkTileFloat(binary(inferConstantType(t1), inferConstantType(t2)));
         }
 
         public static CodeType where(CodeType condition, CodeType tA, CodeType tB) {
@@ -1958,6 +2045,28 @@ public class TileTransformer {
             } else {
                 throw new IllegalStateException( operation + " operation expects a tile as first argument");
             }
+        }
+
+        private static CodeType checkTileFloat(CodeType type) {
+            if (type instanceof TileType tt) {
+                if (!tt.dType().equals(DType.FLOAT) || tt.dType().equals(DType.FLOAT16) || tt.dType().equals(DType.DOUBLE)) {
+                    throw new IllegalStateException("[Error] Rounding Mode is only applicable to float type values.");
+                }
+            }
+            return type;
+        }
+
+        // TODO: We keep this check in the interpreter, but this could be considered a restriction in the Backend.
+        // If so, in the near future we will do the check in the backend code rather than the interpreter.
+        private static CodeType checkTileFloat(CodeType type, CodeType roundingMode) {
+            CodeType t = checkTileFloat(type);
+            if (roundingMode instanceof ConstantType c && c.value() instanceof RoundingMode r) {
+                if (r.equals(RoundingMode.APPROX)) {
+                    throw new IllegalStateException("Approx rounding mode is not supported for the arithmetic tile operation (add, sub and mul)");
+                }
+                // It might be other rounding modes that are not supported from the Tile programming model
+            }
+            return t;
         }
     }
 }

@@ -24,6 +24,7 @@
  */
 package hat.phases;
 
+import hat.RoundingMode;
 import hat.codetypes.PtrType;
 import hat.codetypes.TileType;
 import hat.dialect.ArithMathOps;
@@ -169,6 +170,8 @@ public record HATTilesPhase() implements HATPhase {
                 case TileOps.TileContextOp modelOp when modelOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp varOo ->
                         opsToProcess.add(varOo);
                 case ArithMathOps.ArithMathOp arithMathOp when arithMathOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp varOp ->
+                        opsToProcess.add(varOp);
+                case JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp when (fieldLoadOp.fieldReference().refType().equals(JavaType.type(RoundingMode.class)) && fieldLoadOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp varOp) ->
                         opsToProcess.add(varOp);
                 case JavaOp.InvokeOp invokeOp when invokeOp.resultType() instanceof TileType
                         && invokeOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp varOp ->

@@ -28,6 +28,7 @@ import hat.DType;
 import hat.DimMap;
 import hat.Shape;
 import hat.TileAxes;
+import hat.RoundingMode;
 import hat.buffer.Tensor;
 import jdk.incubator.code.CodeType;
 import optkl.IfaceValue;
@@ -62,6 +63,17 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
      * @return {@link Tile}
      */
     public static Tile add(Tile aTile, Tile bTile) {
+        throw new UnsupportedOperationException("Tile.add is a compiler intrinsic.");
+    }
+
+    /**
+     * Add two tiles.
+     * @param aTile tile A
+     * @param bTile tile B
+     * @param roundingMode {@link RoundingMode}
+     * @return {@link Tile}
+     */
+    public static Tile add(Tile aTile, Tile bTile, RoundingMode roundingMode) {
         throw new UnsupportedOperationException("Tile.add is a compiler intrinsic.");
     }
 
@@ -101,6 +113,19 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
     }
 
     /**
+     * Subtract two tiles
+     *
+     * @param aTile tile A
+     * @param bTile tile B
+     * @param roundingMode {@link RoundingMode}
+     * @return {@link Tile}
+     */
+    public static Tile sub(Tile aTile, Tile bTile, RoundingMode roundingMode) {
+        throw new UnsupportedOperationException("Tile.sub is a compiler intrinsic.");
+    }
+
+
+    /**
      * Subtract a scalar value from a tile
      *
      * @param tile tile
@@ -132,6 +157,17 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
      * @return {@link Tile}
      */
     public static Tile mul(Tile aTile, Tile bTile) {
+        throw new UnsupportedOperationException("Tile.mul is a compiler intrinsic.");
+    }
+
+    /**
+     * Multiply two tiles
+     * @param aTile tile A
+     * @param bTile tile B
+     * @param roundingMode {@link RoundingMode}
+     * @return {@link Tile}
+     */
+    public static Tile mul(Tile aTile, Tile bTile, RoundingMode roundingMode) {
         throw new UnsupportedOperationException("Tile.mul is a compiler intrinsic.");
     }
 
@@ -169,6 +205,16 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
     }
 
     /**
+     * Perform the `exp` operation on a Tile with a rounding mode.
+     * @param tile input tile
+     * @param roundingMode {@link RoundingMode}
+     * @return {@link Tile}
+     */
+    public static Tile exp(Tile tile, RoundingMode roundingMode) {
+        throw new UnsupportedOperationException("Tile.exp is a compiler intrinsic.");
+    }
+
+    /**
      * Perform the `exp2` operation on a Tile
      * @param tile input tile
      * @return {@link Tile}
@@ -185,6 +231,17 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
     public static Tile sqrt(Tile tile) {
         throw new UnsupportedOperationException("Tile.sqrt is a compiler intrinsic.");
     }
+
+    /**
+     * Performs sqrt of the input tile with a rounding mode
+     * @param tile input tile
+     * @param roundingMode {@link RoundingMode}
+     * @return {@link Tile}
+     */
+    public static Tile sqrt(Tile tile, RoundingMode roundingMode) {
+        throw new UnsupportedOperationException("Tile.sqrt is a compiler intrinsic.");
+    }
+
 
     /**
      * Performs rsqrt of the input tile
@@ -221,6 +278,18 @@ public record Tile(Shape shape, DType dType) implements IfaceValue {
      * @return {@link Tile}
      */
     public static Tile truediv(Tile aTile, Tile bTile) {
+        throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
+    }
+
+    /**
+     * True division aTile / bTile with a rounding mode.
+     *
+     * @param aTile numerator tile
+     * @param bTile denominator tile
+     * @param tileRoundingMode {@link RoundingMode}
+     * @return {@link Tile}
+     */
+    public static Tile truediv(Tile aTile, Tile bTile, RoundingMode tileRoundingMode) {
         throw new UnsupportedOperationException("Tile.truediv is a compiler intrinsic.");
     }
 
