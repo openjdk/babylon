@@ -29,6 +29,7 @@ import hat.Accelerator.Compute;
 import hat.ComputeContext;
 import hat.DType;
 import hat.NDRange;
+import hat.RoundingMode;
 import hat.backend.Backend;
 import hat.buffer.Tensor;
 import hat.buffer.Tensor2DF32;
@@ -1141,5 +1142,61 @@ public class TestTileArithmetic {
         });
     }
 
+    @Reflect
+    public static void trueDivRounding(Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var tx = Tile.add(bidx * tileSize, arange(tileSize));
+        var x = tx.asType(DType.FLOAT);
+        var ty = full(shape(tileSize), 2);
+        var div = truediv(x, ty, RoundingMode.APPROX);
+        store(result, BIDX(), div);
+    }
 
+    @Reflect
+    public static void trueDivRounding(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> trueDivRounding(output, tileSize));
+    }
+
+    @HatTest
+    public void testTile27() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 512;
+        final int tileSize = 16;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> trueDivRounding(computeContext, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals((i / 2.0f), output.array(i), 0.001f);
+        }
+    }
+
+    @Reflect
+    public static void rounding2(Tensor result, final int tileSize) {
+        final int bidx = BIDX();
+        var tx = Tile.add(bidx * tileSize, arange(tileSize));
+        var x = tx.asType(DType.FLOAT);
+        var ty = full(shape(tileSize), 2);
+        final RoundingMode roundingMode = RoundingMode.RZ;
+        final RoundingMode roundingMode2 = roundingMode;  // Keep this for testing
+        var addition = mul(x, ty, roundingMode2);
+        store(result, BIDX(), addition);
+    }
+
+    @Reflect
+    public static void rounding2(ComputeContext computeContext, TensorF32 output, final int tileSize) {
+        computeContext.dispatchTile(NDRange.of1D(output.m(), tileSize), () -> rounding2(output, tileSize));
+    }
+
+    @HatTest
+    public void testTile28() {
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 512;
+        final int tileSize = 16;
+        TensorF32 output = TensorF32.create(accelerator, size);
+        accelerator.compute((@Reflect Compute) computeContext -> rounding2(computeContext, output, tileSize));
+        for (int i = 0; i < size; i++) {
+            HATAsserts.assertEquals((i * 2.0f), output.array(i), 0.001f);
+        }
+    }
 }

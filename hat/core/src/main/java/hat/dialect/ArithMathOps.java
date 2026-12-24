@@ -75,6 +75,7 @@ public class ArithMathOps {
         public String externalizeOpName() {
             return opName;
         }
+
     }
 
     public static class ConstantOp extends ArithMathOp implements Precedence.Invoke {
@@ -167,6 +168,13 @@ public class ArithMathOps {
             super(NAME, type, List.of(a, b));
         }
 
+        AddOp(CodeType type, Value a, Value b, Value roundingMode) {
+            super(NAME, type, List.of(a, b, roundingMode));
+        }
+
+        public boolean hasRoundingModeDefined() {
+            return operands().size() > 2;
+        }
     }
 
     public static class LessThanOp extends ArithMathOp implements Precedence.Relational {
@@ -362,6 +370,14 @@ public class ArithMathOps {
         SubOp(CodeType type, Value a, Value b) {
             super(NAME, type, List.of(a, b));
         }
+
+        SubOp(CodeType type, Value a, Value b, Value roundingMode) {
+            super(NAME, type, List.of(a, b, roundingMode));
+        }
+
+        public boolean hasRoundingModeDefined() {
+            return operands().size() > 2;
+        }
     }
 
     public static class MulOp extends ArithMathOp implements Precedence.Multiplicative {
@@ -382,6 +398,14 @@ public class ArithMathOps {
 
         MulOp(CodeType type, Value a, Value b) {
             super(NAME, type, List.of(a, b));
+        }
+
+        MulOp(CodeType type, Value a, Value b, Value roundingMode) {
+            super(NAME, type, List.of(a, b, roundingMode));
+        }
+
+        public boolean hasRoundingModeDefined() {
+            return operands().size() > 2;
         }
     }
 
@@ -483,6 +507,14 @@ public class ArithMathOps {
         TrueDivOp(CodeType type, Value a, Value b) {
             super(NAME, type, List.of(a, b));
         }
+
+        TrueDivOp(CodeType type, Value a, Value b, Value rounding) {
+            super(NAME, type, List.of(a, b, rounding));
+        }
+
+        public boolean hasRoundingModeDefined() {
+            return operands().size() > 2;
+        }
     }
 
     public static class MaximumOp extends ArithMathOp implements Precedence.Invoke {
@@ -547,6 +579,14 @@ public class ArithMathOps {
         ExpOp(CodeType type, Value tileA) {
             super(NAME, type, List.of(tileA));
         }
+
+        ExpOp(CodeType type, Value tileA, Value rounding) {
+            super(NAME, type, List.of(tileA, rounding));
+        }
+
+        public boolean hasRoundingMode() {
+            return operands().size() > 1;
+        }
     }
 
     public static class Exp2Op extends ArithMathOp implements Precedence.Invoke {
@@ -588,6 +628,14 @@ public class ArithMathOps {
 
         SqrtOp(CodeType type, Value tileA) {
             super(NAME, type, List.of(tileA));
+        }
+
+        SqrtOp(CodeType type, Value tileA, Value rounding) {
+            super(NAME, type, List.of(tileA, rounding));
+        }
+
+        public boolean hasRoundingMode() {
+            return operands().size() > 1;
         }
     }
 
@@ -668,12 +716,24 @@ public class ArithMathOps {
         return new MulOp(type, a, b);
     }
 
+    public static MulOp mul(CodeType type, Value a, Value b, Value rounding) {
+        return new MulOp(type, a, b, rounding);
+    }
+
     public static AddOp add(CodeType type, Value a, Value b) {
         return new AddOp(type, a, b);
     }
 
+    public static AddOp add(CodeType type, Value a, Value b, Value rounding) {
+        return new AddOp(type, a, b, rounding);
+    }
+
     public static SubOp sub(CodeType type, Value a, Value b) {
         return new SubOp(type, a, b);
+    }
+
+    public static SubOp sub(CodeType type, Value a, Value b, Value rounding) {
+        return new SubOp(type, a, b, rounding);
     }
 
     public static CDivOp cdiv(CodeType type, Value a, Value b) {
@@ -702,6 +762,10 @@ public class ArithMathOps {
 
     public static TrueDivOp truediv(CodeType type, Value a, Value b) {
         return new TrueDivOp(type, a, b);
+    }
+
+    public static TrueDivOp truediv(CodeType type, Value a, Value b, Value rounding) {
+        return new TrueDivOp(type, a, b, rounding);
     }
 
     public static TransposeOp transpose(CodeType type, Value a) {
@@ -744,12 +808,20 @@ public class ArithMathOps {
         return new ExpOp(type, tile);
     }
 
+    public static ExpOp exp(CodeType type, Value tile, Value rounding) {
+        return new ExpOp(type, tile, rounding);
+    }
+
     public static Exp2Op exp2(CodeType type, Value tile) {
         return new Exp2Op(type, tile);
     }
 
     public static SqrtOp sqrt(CodeType type, Value tile) {
         return new SqrtOp(type, tile);
+    }
+
+    public static SqrtOp sqrt(CodeType type, Value tile, Value rounding) {
+        return new SqrtOp(type, tile, rounding);
     }
 
     public static RsqrtOp rsqrt(CodeType type, Value tile) {

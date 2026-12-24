@@ -392,10 +392,13 @@ public abstract class C99HATKernelBuilder<T extends C99HATKernelBuilder<T>> exte
                 emitText("f");
             }
         } else {
+            backendHandleFieldLoadOp(fieldLoadOp);
             //throw new IllegalStateException("What is this field load ?" + fieldLoadOp);
         }
         return self();
     }
+
+    public abstract T backendHandleFieldLoadOp(JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp);
 
     @Override
     public final T type(JavaType javaType) {

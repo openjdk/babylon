@@ -25,6 +25,7 @@
 package hat.backend.ffi;
 
 import hat.DType;
+import hat.RoundingMode;
 import hat.buffer.Tensor2DF16;
 import hat.buffer.Tensor2DF32;
 import hat.buffer.TensorF16;
@@ -47,6 +48,7 @@ import jdk.incubator.code.Value;
 import jdk.incubator.code.dialect.core.CoreOp;
 import jdk.incubator.code.dialect.core.VarType;
 import jdk.incubator.code.dialect.java.ClassType;
+import jdk.incubator.code.dialect.java.FieldRef;
 import jdk.incubator.code.dialect.java.JavaOp;
 import jdk.incubator.code.dialect.java.JavaType;
 import jdk.incubator.code.dialect.java.PrimitiveType;
@@ -57,6 +59,7 @@ import optkl.OpHelper.Invoke;
 import optkl.codebuilders.ScopedCodeBuilderContext;
 import hat.types.BF16;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
@@ -787,8 +790,17 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     protected CudaHATKernelBuilder tileDeviceKernelDeclaration(TileType tileType) {
         return tile().ltgt(_ ->
                 decodeTileType(tileType).comma()
-                .tileShape()
-                .ltgt(_ -> commaSpaceSeparated(tileType.shape(), this::intValue)));
+                        .tileShape()
+                        .ltgt(_ -> commaSpaceSeparated(tileType.shape(), this::intValue)));
+    }
+
+    @Override
+    public CudaHATKernelBuilder backendHandleFieldLoadOp(JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp) {
+        boolean isRoundedOperation = fieldLoadOp.fieldReference().refType().equals(JavaType.type(RoundingMode.class));
+        if (isRoundedOperation) {
+            generateTileRoundingMode(fieldLoadOp.result());
+        }
+        return self();
     }
 
     @Override
@@ -1205,8 +1217,8 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
                     _ -> tileDeviceKernelDeclaration((TileType) type),
                     _ -> type(type).sp())
                     .either(isCodetypeATileToPtr(type),
-                    _ ->restrict().sp(),
-                    _ -> self())
+                            _ -> restrict().sp(),
+                            _ -> self())
                     .varName(param.varOp);
         }
         return type((JavaType) param.parameter.type()).sp().varName(param.varOp);
@@ -1219,8 +1231,8 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
             throw new UnsupportedOperationException("I/O tensors are only supported for F16/F32");
         }
         Class<?> klass = switch (rank) {
-            case 1 -> isF16Type? TensorF16.class : TensorF32.class;
-            case 2 -> isF16Type? Tensor2DF16.class : Tensor2DF32.class;
+            case 1 -> isF16Type ? TensorF16.class : TensorF32.class;
+            case 2 -> isF16Type ? Tensor2DF16.class : Tensor2DF32.class;
             default -> throw new IllegalStateException("Rank > 2 not supported");
         };
         return type(JavaType.type(klass));
@@ -1333,9 +1345,11 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder tileAddOp(AddOp tileAddOp) {
-        return parenthesisIfNeeded(tileAddOp, tileAddOp.operands().getFirst().asResult().op())
-                .sp().plus().sp()
-                .parenthesisIfNeeded(tileAddOp, tileAddOp.operands().getLast().asResult().op());
+        return tileAdd().paren(_ -> parenthesisIfNeeded(tileAddOp, tileAddOp.operands().getFirst().asResult().op())
+                .comma().sp().parenthesisIfNeeded(tileAddOp, tileAddOp.operands().get(1).asResult().op())
+                .either(tileAddOp.hasRoundingModeDefined(),
+                        _ -> comma().sp().generateTileRoundingMode(tileAddOp.operands().getLast()),
+                        _ -> self()));
     }
 
     @Override
@@ -1446,13 +1460,15 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
     @Override
     public CudaHATKernelBuilder tileZerosOp(TileOps.TileZerosOp tileZerosOp) {
         return tileZeros().ltgt(_ ->
-                tileDeclaration(tileZerosOp.resultType())).paren(_ -> {});
+                tileDeclaration(tileZerosOp.resultType())).paren(_ -> {
+        });
     }
 
     @Override
     public CudaHATKernelBuilder tileOnesOp(TileOps.TileOnesOp tileOnesOp) {
         return tileOnes().ltgt(_ ->
-                tileDeclaration(tileOnesOp.resultType())).paren(_ -> {});
+                tileDeclaration(tileOnesOp.resultType())).paren(_ -> {
+        });
     }
 
     @Override
@@ -1524,7 +1540,8 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder tileNumBlockOp(TileOps.TileNumBlockOp tileNumBlockOp) {
-        tileContext().id("num_blocks").paren(_ -> {}).dot();
+        tileContext().id("num_blocks").paren(_ -> {
+        }).dot();
         switch (tileNumBlockOp.dimension()) {
             case 0 -> id("x");
             case 1 -> id("y");
@@ -1597,9 +1614,9 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         function.accept(this);
         return paren(_ ->
                 recurseResultOrThrow(op.operands().getFirst())
-                .comma().sp()
-                .recurseResultOrThrow(op.operands().get(1))
-                .either(isValueAConstantOp(op.operands().get(1)), _ -> id("_ic"), _ -> self()));
+                        .comma().sp()
+                        .recurseResultOrThrow(op.operands().get(1))
+                        .either(isValueAConstantOp(op.operands().get(1)), _ -> id("_ic"), _ -> self()));
     }
 
     @Override
@@ -1663,26 +1680,37 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder expOp(ArithMathOps.ExpOp expOp) {
-        return tileExp().paren(_ -> recurseResultOrThrow(expOp.operands().getFirst()));
+        return tileExp().paren(_ -> recurseResultOrThrow(expOp.operands().getFirst())
+                .either(expOp.hasRoundingMode(),
+                        _ -> comma().sp().generateTileRoundingMode(expOp.operands().getLast()),
+                        _ -> self()));
     }
 
     @Override
     public CudaHATKernelBuilder trueDivOp(ArithMathOps.TrueDivOp trueDivOp) {
-        return tileTrueDiv().paren(_ -> commaSpaceSeparated(trueDivOp.operands(), this::recurseResultOrThrow));
+        return tileTrueDiv().paren(_ ->
+                commaSpaceSeparated(trueDivOp.operands().subList(0, 2), this::recurseResultOrThrow)
+                .either(trueDivOp.hasRoundingModeDefined(),
+                        _ -> comma().sp().generateTileRoundingMode(trueDivOp.operands().getLast()),
+                                _ -> self()));
     }
 
     @Override
     public CudaHATKernelBuilder tileSubOp(ArithMathOps.SubOp subOp) {
-        return parenthesisIfNeeded(subOp, subOp.operands().getFirst().asResult().op())
-                .sp().minus().sp()
-                .parenthesisIfNeeded(subOp, subOp.operands().getLast().asResult().op());
+        return tileSub().paren(_ -> parenthesisIfNeeded(subOp, subOp.operands().getFirst().asResult().op())
+                .comma().sp().parenthesisIfNeeded(subOp, subOp.operands().get(1).asResult().op())
+                .either(subOp.hasRoundingModeDefined(),
+                        _ -> comma().sp().generateTileRoundingMode(subOp.operands().getLast()),
+                        _ -> self()));
     }
 
     @Override
     public CudaHATKernelBuilder tileMulOp(ArithMathOps.MulOp mulOp) {
-        return parenthesisIfNeeded(mulOp, mulOp.operands().getFirst().asResult().op())
-                .sp().mul().sp()
-                .parenthesisIfNeeded(mulOp, mulOp.operands().getLast().asResult().op());
+        return tileMul().paren(_ -> parenthesisIfNeeded(mulOp, mulOp.operands().getFirst().asResult().op())
+                .comma().sp().parenthesisIfNeeded(mulOp, mulOp.operands().get(1).asResult().op())
+                .either(mulOp.hasRoundingModeDefined(),
+                        _ -> comma().sp().generateTileRoundingMode(mulOp.operands().getLast()),
+                        _ -> self()));
     }
 
     @Override
@@ -1697,7 +1725,10 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     @Override
     public CudaHATKernelBuilder sqrtOp(ArithMathOps.SqrtOp sqrtOp) {
-        return tileSqrt().paren(_ -> recurseResultOrThrow(sqrtOp.operands().getFirst()));
+        return tileSqrt().paren(_ -> recurseResultOrThrow(sqrtOp.operands().getFirst())
+                .either(sqrtOp.hasRoundingMode(),
+                        _ -> comma().sp().generateTileRoundingMode(sqrtOp.operands().getLast()),
+                        _ -> self()));
     }
 
     @Override
@@ -1812,6 +1843,18 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         return tileContext().id("div");
     }
 
+    private CudaHATKernelBuilder tileAdd() {
+        return tileContext().id("add");
+    }
+
+    private CudaHATKernelBuilder tileSub() {
+        return tileContext().id("sub");
+    }
+
+    private CudaHATKernelBuilder tileMul() {
+        return tileContext().id("mul");
+    }
+
     private CudaHATKernelBuilder tileSelect() {
         return tileContext().id("select");
     }
@@ -1899,7 +1942,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         List<Value> operands = reshapeOp.operands();
         final Value tensorValue = operands.getFirst();
         final Value shape = operands.getLast();
-        return reshape().paren( _ ->
+        return reshape().paren(_ ->
                 recurseResultOrThrow(tensorValue).comma().tileShape().brace(_ -> recurseResultOrThrow(shape)));
     }
 
@@ -1908,7 +1951,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         List<Value> operands = permuteOp.operands();
         final Value tensorValue = operands.getFirst();
         final Value shape = operands.getLast();
-        return permute().paren( _ ->
+        return permute().paren(_ ->
                 recurseResultOrThrow(tensorValue).comma().dimensionMap().brace(_ -> recurseResultOrThrow(shape)));
     }
 
@@ -1933,7 +1976,8 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
                     }
                 });
             });
-        }).paren(_ -> {});
+        }).paren(_ -> {
+        });
     }
 
     private CodeType getTensorElementType(CodeType dType) {
@@ -1974,7 +2018,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         CodeType elementType = getTensorElementType(dType);
         return either(!elementType.equals(DType.INT),  // arange operation is an integral type
                 _ -> tileConvOp(elementType, _ -> genArangeOperation(tileArangeOp)),
-            _ -> genArangeOperation(tileArangeOp));
+                _ -> genArangeOperation(tileArangeOp));
     }
 
     @Override
@@ -2036,7 +2080,7 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
         if (v.asResult() instanceof Op.Result r
                 && r.op() instanceof CoreOp.VarAccessOp.VarLoadOp varLoadOp
                 && varLoadOp.resultType() instanceof ConstantType ct
-                && ct.value() instanceof Integer i){
+                && ct.value() instanceof Integer i) {
             return i;
         }
         return null;
@@ -2057,5 +2101,35 @@ public class CudaHATKernelBuilder extends C99HATKernelBuilder<CudaHATKernelBuild
 
     private boolean isCodetypeATileToPtr(CodeType type) {
         return type instanceof TileType tt && tt.dType() instanceof PtrType;
+    }
+
+    private CudaHATKernelBuilder generateTileRoundingMode(Value v) {
+        if (v.declaringElement() instanceof JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp) {
+            FieldRef fieldRef = fieldLoadOp.fieldReference();
+            try {
+                Field field = fieldRef.resolveToField(scopedCodeBuilderContext.lookup());
+                Object o = field.get(new Object());
+                if (!(o instanceof RoundingMode tileRoundingMode)) {
+                    throw new IllegalAccessException("Object is not a type of TileRoundingMode");
+                }
+                tileContext().id(switch (tileRoundingMode) {
+                    case RN -> "round_ties_to_even_t";
+                    case RZ -> "round_toward_zero_t";
+                    case RM -> "round_toward_negative_t";
+                    case RP -> "round_toward_positive_t";
+                    case FULL -> "round_full_t";
+                    case APPROX -> "round_approximate_t";
+                    case RA -> "round_ties_to_away_t";
+                    case DEFAULT -> "default_rounding_mode_t";
+                    case RZI -> throw new IllegalArgumentException("RZI is only supported for float-to-integer conversion for TileIR");
+                }).brace(_ -> {});
+                return self();
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        } else {
+            recurseResultOrThrow(v);
+        }
+        return self();
     }
 }

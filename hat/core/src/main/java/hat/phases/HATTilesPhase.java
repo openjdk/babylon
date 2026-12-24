@@ -24,6 +24,7 @@
  */
 package hat.phases;
 
+import hat.RoundingMode;
 import hat.codetypes.PtrType;
 import hat.codetypes.TileType;
 import hat.dialect.ArithMathOps;
@@ -32,6 +33,7 @@ import hat.types.Tile;
 import jdk.incubator.code.Block;
 import jdk.incubator.code.CodeElement;
 import jdk.incubator.code.Op;
+import jdk.incubator.code.Value;
 import jdk.incubator.code.dialect.core.CoreOp;
 import jdk.incubator.code.dialect.java.JavaOp;
 import jdk.incubator.code.dialect.java.JavaType;
@@ -104,7 +106,6 @@ public record HATTilesPhase() implements HATPhase {
         for (Block.Parameter param : parameters) {
             Op.Result paramUsage = param.uses().getFirst();
             if (paramUsage.declaringElement() instanceof CoreOp.VarOp varOp) {
-//                if (varOp.resultType().valueType() instanceof PtrType) {
                 if (varOp.resultType().valueType() instanceof TileType tt && tt.dType() instanceof PtrType) {
                     tileArgs.add(varOp);
                     opsToProcess.add(varOp);
@@ -170,6 +171,10 @@ public record HATTilesPhase() implements HATPhase {
                         opsToProcess.add(varOo);
                 case ArithMathOps.ArithMathOp arithMathOp when arithMathOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp varOp ->
                         opsToProcess.add(varOp);
+                case JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp when (isFieldARoundMode(fieldLoadOp) && fieldLoadOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp varOp) ->
+                        opsToProcess.add(varOp);
+                case CoreOp.VarOp varOp when !varOp.isUninitialized() && varOp.initOperand().declaringElement() instanceof CoreOp.VarAccessOp.VarLoadOp varLoadOp && isVarDeclaredFromTile(varLoadOp.varOperand()) ->
+                        opsToProcess.add(varOp);
                 case JavaOp.InvokeOp invokeOp when invokeOp.resultType() instanceof TileType
                         && invokeOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp varOp ->
                         // We need to process as Tile the result of an invoke (tile device kernel)
@@ -190,10 +195,26 @@ public record HATTilesPhase() implements HATPhase {
         }, varTable).funcOp();
     }
 
+    private boolean isFieldARoundMode(JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp) {
+        return fieldLoadOp.fieldReference().refType().equals(JavaType.type(RoundingMode.class));
+    }
+
+    private boolean isVarDeclaredFromTile(Value value) {
+        if (value == null || !(value.declaringElement() instanceof Op op)) {
+            return false;
+        }
+        return switch (value.declaringElement()) {
+            case JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp when
+                    isFieldARoundMode(fieldLoadOp)
+                            && fieldLoadOp.result().uses().getFirst().declaringElement() instanceof CoreOp.VarOp -> true;
+            default -> !op.operands().isEmpty() && isVarDeclaredFromTile(op.operands().getFirst());
+        };
+    }
+
     @Override
     public CoreOp.FuncOp transform(MethodHandles.Lookup lookup, CoreOp.FuncOp funcOp, VarTable varTable) {
         List<ActionTransformer> transformers = List.of(this::appendAlignment, this::classifyTileVarOp);
-        CoreOp.FuncOp[] f = new CoreOp.FuncOp[]{funcOp};
+        CoreOp.FuncOp[] f = {funcOp};
         transformers.forEach(action -> f[0] = action.apply(lookup, f[0], varTable));
         return f[0];
     }

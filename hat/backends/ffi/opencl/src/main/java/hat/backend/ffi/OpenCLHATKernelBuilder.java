@@ -123,6 +123,11 @@ public class OpenCLHATKernelBuilder extends C99HATKernelBuilder<OpenCLHATKernelB
     }
 
     @Override
+    public OpenCLHATKernelBuilder backendHandleFieldLoadOp(JavaOp.FieldAccessOp.FieldLoadOp fieldLoadOp) {
+        throw new UnsupportedOperationException("backendHandleFieldLoadOp operation not supported yet");
+    }
+
+    @Override
     public OpenCLHATKernelBuilder defines() {
         return self()
                 .hashDefine("HAT_OPENCL")
