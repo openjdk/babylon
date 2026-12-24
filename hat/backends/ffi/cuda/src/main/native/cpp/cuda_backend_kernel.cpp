@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2024, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -41,12 +41,13 @@ CudaBackend::CudaModule::CudaKernel * CudaBackend::CudaModule::CudaKernel::of(Ke
 }
 
 bool CudaBackend::CudaModule::CudaKernel::setArg(KernelArg *arg){
-    // remember the KernelArgs include a Dispatch context as first arg.Which we do not pass to kernel.  Hence (arg->.idx-1) here
-    argslist[arg->idx-1] = static_cast<void *>(&arg->value);
+    // argslist[0..2] hold implicit logical global sizes (__hat_gsx, __hat_gsy, __hat_gsz).
+    // KernelArgs start at idx=1 (idx=0 is DispatchContext), so user args map to idx + 2.
+    argslist[arg->idx + 2] = static_cast<void *>(&arg->value);
     return true;
 }
 bool CudaBackend::CudaModule::CudaKernel::setArg(KernelArg *arg, Buffer *buffer) {
-   // remember the KernelArgs include a Dispatch context as first arg.Which we do not pass to kernel.  Hence (arg->.idx-1) here
-    argslist[arg->idx-1] = static_cast<void *>(&dynamic_cast<CudaBuffer *>(buffer)->devicePtr);
+    // argslist[0..2] hold implicit logical global sizes (__hat_gsx, __hat_gsy, __hat_gsz).
+    argslist[arg->idx + 2] = static_cast<void *>(&dynamic_cast<CudaBuffer *>(buffer)->devicePtr);
     return true;
 }
