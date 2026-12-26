@@ -30,8 +30,14 @@ import java.lang.constant.DirectMethodHandleDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.invoke.LambdaMetafactory;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -53,11 +59,14 @@ import jdk.incubator.code.Value;
 import jdk.incubator.code.dialect.core.CoreOp;
 import jdk.incubator.code.dialect.core.CoreOp.FuncOp;
 import jdk.incubator.code.dialect.core.CoreType;
+import jdk.incubator.code.dialect.core.FunctionType;
 import jdk.incubator.code.dialect.core.VarType;
+import jdk.incubator.code.dialect.java.ClassType;
 import jdk.incubator.code.dialect.java.FieldRef;
 import jdk.incubator.code.dialect.java.JavaOp;
 import jdk.incubator.code.dialect.java.JavaType;
 import jdk.incubator.code.dialect.java.MethodRef;
+import jdk.incubator.code.dialect.java.WildcardType.BoundKind;
 import jdk.incubator.code.extern.DialectFactory;
 import jdk.incubator.code.internal.OpBuilder;
 import jdk.incubator.code.internal.ConstantValueAnalysis;
@@ -183,37 +192,52 @@ final class LambdaExpansionTransformer implements CodeTransformer {
         }
         JavaType intfType = (JavaType) lop.functionalInterface();
         List<CodeType> additionalIntfTypes = lop.additionalInterfaces();
-        MethodTypeDesc mtd = MethodRef.toNominalDescriptor(lop.invokableSignature());
+        FunctionType signature = lop.invokableSignature();
         try {
             Class<?> intfClass = (Class<?>) intfType.erasure().resolve(lookup);
-            List<Class<?>> additionalIntfClasses = new ArrayList<>(additionalIntfTypes.size());
+            SequencedMap<Class<?>, JavaType> additionalIntfs = new LinkedHashMap<>(additionalIntfTypes.size());
             for (CodeType additionalIntfType : additionalIntfTypes) {
-                additionalIntfClasses.add((Class<?>) ((JavaType) additionalIntfType).erasure().resolve(lookup));
+                additionalIntfs.putIfAbsent((Class<?>) ((JavaType) additionalIntfType).erasure().resolve(lookup), (JavaType) additionalIntfType);
             }
-            Method intfMethod = funcIntfMethod(intfClass, additionalIntfClasses, mtd);
+            LambdaInterface lambdaInterface = funcInterface(intfClass, intfType, additionalIntfs, signature.parameterTypes());
+            List<MethodType> bridges = lambdaInterface.additionalTypes();
+            boolean needsAltMetafactory = !additionalIntfs.isEmpty() || !bridges.isEmpty();
             // filter out constant captures
             List<Value> captures = lop.capturedValues().stream().filter(v -> constants.evaluate(v).isEmpty()).toList();
             int i = nextLambdaIndex++;
             String implName = uniqueName(names, "lambda$" + i, lop.isReflectable());
-            String intfMethodName = intfMethod.getName();
             List<ConstantDesc> additionalBootstrapArgs = new ArrayList<>();
-            if (!additionalIntfClasses.isEmpty()) {
-                // @@@ SeralizableLambda and bridges are currently unsupported
-                additionalBootstrapArgs.add(LambdaMetafactory.FLAG_MARKERS);
-                additionalBootstrapArgs.add(additionalIntfClasses.size());
-                for (Class<?> cls : additionalIntfClasses) {
-                    additionalBootstrapArgs.add(cls.describeConstable().get());
+            if (needsAltMetafactory) {
+                int flags = 0; // @@@ SeralizableLambdas are currently unsupported
+                if (!additionalIntfs.isEmpty()) {
+                    flags |= LambdaMetafactory.FLAG_MARKERS;
+                }
+                if (!bridges.isEmpty()) {
+                    flags |= LambdaMetafactory.FLAG_BRIDGES;
+                }
+                additionalBootstrapArgs.add(flags);
+                if (!additionalIntfs.isEmpty()) {
+                    additionalBootstrapArgs.add(additionalIntfs.size());
+                    for (Class<?> cls : additionalIntfs.sequencedKeySet()) {
+                        additionalBootstrapArgs.add(cls.describeConstable().get());
+                    }
+                }
+                if (!bridges.isEmpty()) {
+                    additionalBootstrapArgs.add(bridges.size());
+                    for (MethodType mt : bridges) {
+                        additionalBootstrapArgs.add(mt.describeConstable().get());
+                    }
                 }
             }
-            DirectMethodHandleDesc lambdaMetafactory = additionalBootstrapArgs.isEmpty()
-                    ? DMHD_LAMBDA_METAFACTORY : DMHD_LAMBDA_ALT_METAFACTORY;
+            DirectMethodHandleDesc lambdaMetafactory = needsAltMetafactory
+                    ? DMHD_LAMBDA_ALT_METAFACTORY : DMHD_LAMBDA_METAFACTORY;
             FuncOp quotation = lambdaToQuotation(lop);
             if (lop.isReflectable()) {
                 String modelName = "op$" + implName;
                 modelsToBuild.put(modelName, quotation);
-                lambdaMetafactory = additionalBootstrapArgs.isEmpty()
-                        ? DMHD_REFLECTABLE_LAMBDA_METAFACTORY
-                        : DMHD_REFLECTABLE_LAMBDA_ALT_METAFACTORY;
+                lambdaMetafactory = needsAltMetafactory
+                        ? DMHD_REFLECTABLE_LAMBDA_ALT_METAFACTORY
+                        : DMHD_REFLECTABLE_LAMBDA_METAFACTORY;
             }
             functions.add(quotationToImpl(implName, quotation));
 
@@ -224,12 +248,10 @@ final class LambdaExpansionTransformer implements CodeTransformer {
                     block.context().getValues(captures),
                     implName,
                     lambdaMetafactory,
-                    intfMethodName,
+                    lambdaInterface.name(),
                     MethodTypeDesc.of(intfType.toNominalDescriptor(), captureTypes),
-                    MethodTypeDesc.of(
-                            intfMethod.getReturnType().describeConstable().get(),
-                            Stream.of(intfMethod.getParameterTypes()).map(t -> t.describeConstable().get()).toList()),
-                    mtd,
+                    lambdaInterface.type().describeConstable().get(),
+                    MethodRef.toNominalDescriptor(signature),
                     additionalBootstrapArgs));
             block.context().mapValue(lop.result(), r);
             return block;
@@ -246,31 +268,26 @@ final class LambdaExpansionTransformer implements CodeTransformer {
         };
     }
 
-    private static Method funcIntfMethod(Class<?> intfc, List<Class<?>> addintfcs, MethodTypeDesc mtd) {
-        Map<String, Set<Method>> methods = Stream.concat(Stream.of(intfc), addintfcs.stream())
-                .flatMap(c -> Stream.of(c.getMethods()))
-                .filter(m -> !Modifier.isStatic(m.getModifiers()) && !Modifier.isAbstract(m.getModifiers()))
+    private record LambdaInterface(String name, MethodType type, List<MethodType> additionalTypes) {};
+
+    private LambdaInterface funcInterface(Class<?> intfc, JavaType intft, SequencedMap<Class<?>, JavaType> addintfs, List<CodeType> paramTypes) {
+        List<Method> intfcMethods = List.of(intfc.getMethods());
+        Map<String, Set<Method>> allMethods = Stream.concat(intfcMethods.stream(), addintfs.sequencedKeySet().stream()
+                .flatMap(ifc -> Stream.of(ifc.getMethods())))
+                .filter(m -> !Modifier.isStatic(m.getModifiers()))
                 .collect(Collectors.groupingBy(Method::getName, Collectors.toSet()));
         Method candidate = null;
-        for (Method m : intfc.getMethods()) {
+        for (Method m : intfcMethods) {
             String methodName = m.getName();
             if (Modifier.isAbstract(m.getModifiers())
-                    && (m.getReturnType() != String.class
-                    || m.getParameterCount() != 0
-                    || !methodName.equals("toString"))
-                    && (m.getReturnType() != int.class
-                    || m.getParameterCount() != 0
-                    || !methodName.equals("hashCode"))
-                    && (m.getReturnType() != boolean.class
-                    || m.getParameterCount() != 1
-                    || m.getParameterTypes()[0] != Object.class
-                    || !methodName.equals("equals"))
-                    && methods.getOrDefault(methodName, Set.of()).stream().noneMatch(mth -> {
-                        return mth.getDeclaringClass() != m.getDeclaringClass()
+                    && !isObjectMethod(m)
+                    && allMethods.getOrDefault(methodName, Set.of()).stream().noneMatch(mth -> {
+                        return mth.isDefault()
+                                && mth.getDeclaringClass() != m.getDeclaringClass()
                                 && m.getDeclaringClass().isAssignableFrom(mth.getDeclaringClass())
                                 && Arrays.equals(mth.getParameterTypes(), m.getParameterTypes());
                     })) {
-                if (candidate == null) {
+                if (candidate == null || (candidate.getTypeParameters().length != 0 && m.getTypeParameters().length == 0)) {
                     candidate = m;
                 } else if (!m.getName().equals(candidate.getName())) {
                     throw new IllegalArgumentException("Not a single-method interface: " + intfc.getName());
@@ -278,8 +295,144 @@ final class LambdaExpansionTransformer implements CodeTransformer {
             }
         }
         if (candidate == null) {
-            throw new IllegalArgumentException("No method in: " + intfc.getName() + " matching: " + mtd);
+            throw new IllegalArgumentException("No method in: " + intfc.getName() + " matching: " + paramTypes);
         }
-        return candidate;
+        String methodName = candidate.getName();
+        MethodType methodType = methodType(candidate);
+        Map<MethodType, Set<Method>> signatures = allMethods.getOrDefault(methodName, Set.of()).stream()
+                .filter(m -> !isObjectMethod(m))
+                .collect(Collectors.groupingBy(m -> methodType(m), Collectors.toSet()));
+        signatures.remove(methodType);
+        List<MethodType> additionalTypes = new ArrayList<>();
+        Map<Class<?>, Map<TypeVariable<?>, JavaType>> bindings = null;
+        for (Map.Entry<MethodType, Set<Method>> entry : signatures.entrySet()) {
+            MethodType type = entry.getKey();
+            Set<Method> methods = entry.getValue();
+            List<Method> defaultMethods = methods.stream()
+                    .filter(Method::isDefault)
+                    .filter(m -> methods.stream().noneMatch(mth -> {
+                        return m.getDeclaringClass() != mth.getDeclaringClass()
+                                && m.getDeclaringClass().isAssignableFrom(mth.getDeclaringClass());
+                    })).toList();
+            if (defaultMethods.size() == 1) {
+                Method m = defaultMethods.getFirst();
+                if (!m.isBridge() && m.getParameterCount() == candidate.getParameterCount()) {
+                    try {
+                        if (bindings == null) {
+                            Map<Class<?>, Map<TypeVariable<?>, JavaType>> tmp = new HashMap<>();
+                            bind(intfc, intft, tmp);
+                            for (Map.Entry<Class<?>, JavaType> e : addintfs.entrySet()) {
+                                bind(e.getKey(), e.getValue(), tmp);
+                            }
+                            bindings = tmp;
+                        }
+                        if (isSubsignature(candidate, m, bindings)) {
+                            additionalTypes.add(type);
+                        }
+                    } catch (TypeNotPresentException | NoClassDefFoundError e) {
+                        // do not produce bridge method for signature types unavailable
+                        // to the generator
+                    }
+                }
+            } else {
+                additionalTypes.add(type);
+            }
+        }
+        return new LambdaInterface(methodName, methodType, additionalTypes);
+    }
+
+    private static boolean isObjectMethod(Method m) {
+        String methodName = m.getName();
+        return (m.getReturnType() == String.class
+                && m.getParameterCount() == 0
+                && methodName.equals("toString"))
+                || (m.getReturnType() == int.class
+                && m.getParameterCount() == 0
+                && methodName.equals("hashCode"))
+                || (m.getReturnType() == boolean.class
+                && m.getParameterCount() == 1
+                && m.getParameterTypes()[0] == Object.class
+                && methodName.equals("equals"));
+    }
+
+    private static MethodType methodType(Method m) {
+        return MethodType.methodType(m.getReturnType(), m.getParameterTypes());
+    }
+
+    private static void bind(Class<?> cls, JavaType type, Map<Class<?>, Map<TypeVariable<?>, JavaType>> clsBindings) {
+        bind(cls, type instanceof ClassType ct ? ct.typeArguments() : List.of(), false, clsBindings);
+    }
+
+    private static void bind(Class<?> cls, List<JavaType> args, boolean erased, Map<Class<?>, Map<TypeVariable<?>, JavaType>> clsBindings) {
+        if (!clsBindings.containsKey(cls)) {
+            TypeVariable<?>[] tvars = cls.getTypeParameters();
+            Map<TypeVariable<?>, JavaType> bindings = new HashMap<>();
+            for (int i = 0; i < args.size() && i < tvars.length; i++) {
+                JavaType arg = args.get(i);
+                if (arg instanceof jdk.incubator.code.dialect.java.WildcardType w) {
+                    // preserve capture identity as projection can hide the original erasure
+                    arg = JavaType.typeVar("cap#" + i, (ClassType) JavaType.type(cls), JavaType.VOID);
+                }
+                bindings.put(tvars[i], arg);
+            }
+            clsBindings.put(cls, bindings);
+            boolean eraseParents = erased || tvars.length > 0 && args.isEmpty();
+            Type[] parents = eraseParents ? cls.getInterfaces() : cls.getGenericInterfaces();
+            for (Type parent : parents) {
+                if (parent instanceof ParameterizedType pt) {
+                    bind((Class<?>) pt.getRawType(), boundTypes(pt.getActualTypeArguments(), false, bindings), false, clsBindings);
+                } else {
+                    bind((Class<?>) parent, List.of(), eraseParents, clsBindings);
+                }
+            }
+        }
+    }
+
+    private static JavaType boundType(Type type, boolean erase, Map<TypeVariable<?>, JavaType> bindings) {
+        return switch (type) {
+            case GenericArrayType at -> JavaType.array(boundType(at.getGenericComponentType(), erase, bindings));
+            case ParameterizedType pt -> {
+                if (erase) {
+                    yield JavaType.type(pt.getRawType());
+                }
+                Class<?> raw = (Class<?>) pt.getRawType();
+                JavaType t = pt.getOwnerType() != null && !Modifier.isStatic(raw.getModifiers())
+                        ? JavaType.qualified(boundType(pt.getOwnerType(), false, bindings), raw.getSimpleName())
+                        : JavaType.type(raw);
+                yield JavaType.parameterized(t, boundTypes(pt.getActualTypeArguments(), false, bindings));
+            }
+            case TypeVariable<?> tv -> {
+                JavaType jt = bindings.get(tv);
+                yield jt != null ? erase ? jt.erasure() : jt
+                                 : boundType(tv.getBounds()[0], true, bindings);
+            }
+            case WildcardType wt -> wt.getLowerBounds().length > 0
+                ? JavaType.wildcard(BoundKind.SUPER, boundType(wt.getLowerBounds()[0], erase, bindings))
+                : JavaType.wildcard(BoundKind.EXTENDS, boundType(wt.getUpperBounds()[0], erase, bindings));
+            default -> JavaType.type(type);
+        };
+    }
+
+    private static List<JavaType> boundTypes(Type[] types, boolean erase, Map<TypeVariable<?>, JavaType> bindings) {
+        return Stream.of(types).map(t -> boundType(t, erase, bindings)).toList();
+    }
+
+    private static boolean isSubsignature(Method candidate, Method m, Map<Class<?>, Map<TypeVariable<?>, JavaType>> clsBindings) {
+        // @@@ This is an approximation of a subsignature check. For generic methods
+        //     or merged signatures involving wildcards, the set of generated bridges
+        //     may differ.
+        Class<?> cCls = candidate.getDeclaringClass();
+        Map<TypeVariable<?>, JavaType> cBnds = clsBindings.get(cCls);
+        boolean cRaw = cCls.getTypeParameters().length != cBnds.size();
+        if (!cRaw && candidate.getTypeParameters().length > 0) {
+            return false;
+        }
+        List<JavaType> cParams = boundTypes(candidate.getGenericParameterTypes(), cRaw, cBnds);
+        Class<?> mCls = m.getDeclaringClass();
+        Map<TypeVariable<?>, JavaType> mBnds = clsBindings.get(mCls);
+        boolean mRaw = mCls.getTypeParameters().length != mBnds.size();
+        return !mRaw && m.getTypeParameters().length == 0
+                && cParams.equals(boundTypes(m.getGenericParameterTypes(), false, mBnds))
+                || cParams.equals(boundTypes(m.getGenericParameterTypes(), true, mBnds));
     }
 }
