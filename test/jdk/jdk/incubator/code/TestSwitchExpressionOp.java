@@ -27,6 +27,7 @@ import jdk.incubator.code.Op;
 import jdk.incubator.code.Reflect;
 import jdk.incubator.code.dialect.core.CoreOp;
 import jdk.incubator.code.dialect.java.JavaOp;
+import jdk.incubator.code.extern.OpParser;
 import jdk.incubator.code.extern.OpWriter;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -844,6 +845,76 @@ public class TestSwitchExpressionOp {
             Assertions.assertEquals(casePatternWithCaseConstant2(a), Interpreter.invoke(MethodHandles.lookup(), lf, a));
             Assertions.assertEquals(casePatternWithCaseConstant2(a), Interpreter.invoke(MethodHandles.lookup(), f, a));
         }
+    }
+
+    @Test
+    void testBuildingSwOpWithMoreThanOneDefaultCase() {
+        String model = """
+                func @"f" (%0 : java.type:"java.lang.String")java.type:"java.lang.String" -> {
+                    %1 : Var<java.type:"java.lang.String"> = var %0 @"s";
+                    %2 : java.type:"java.lang.String" = var.load %1;
+                    %3 : java.type:"java.lang.String" = java.switch.expression %2
+                        ()java.type:"boolean" -> {
+                            %4 : java.type:"boolean" = constant @true;
+                            yield %4;
+                        }
+                        ()java.type:"java.lang.String" -> {
+                            %5 : java.type:"java.lang.String" = constant @"else";
+                            yield %5;
+                        }
+                        ()java.type:"boolean" -> {
+                            %6 : java.type:"boolean" = constant @true;
+                            yield %6;
+                        }
+                        ()java.type:"java.lang.String" -> {
+                            %7 : java.type:"java.lang.String" = constant @"else";
+                            yield %7;
+                        };
+                    return %3;
+                };
+                """;
+        var exception = Assertions.assertThrows(IllegalStateException.class, () -> OpParser.fromText(JavaOp.JAVA_DIALECT_FACTORY, model));
+        Assertions.assertTrue(exception.getMessage().contains("can't have more than one DEFAULT case"));
+    }
+
+    @Test
+    void testBuildingSwOpWithMoreThanOneNullCase() {
+        String model = """
+                func @"f" (%0 : java.type:"java.lang.Integer")java.type:"int" -> {
+                  %1 : Var<java.type:"java.lang.Integer"> = var %0 @"value";
+                  %2 : java.type:"java.lang.Integer" = var.load %1;
+                  %3 : java.type:"int" = java.switch.expression %2
+                      (%4 : java.type:"java.lang.Integer")java.type:"boolean" -> {
+                          %5 : java.type:"java.lang.Integer" = constant @null;
+                          %6 : java.type:"boolean" = eq %4 %5;
+                          yield %6;
+                      }
+                      ()java.type:"int" -> {
+                          %7 : java.type:"int" = constant @-1;
+                          yield %7;
+                      }
+                      (%15 : java.type:"java.lang.Integer")java.type:"boolean" -> {
+                          %16 : java.type:"java.lang.Integer" = constant @null;
+                          %17 : java.type:"boolean" = eq %15 %16;
+                          yield %17;
+                      }
+                      ()java.type:"int" -> {
+                          %7 : java.type:"int" = constant @-1;
+                          yield %7;
+                      }
+                      ()java.type:"boolean" -> {
+                          %13 : java.type:"boolean" = constant @true;
+                          yield %13;
+                      }
+                      ()java.type:"int" -> {
+                          %14 : java.type:"int" = constant @20;
+                          yield %14;
+                      };
+                  return %3;
+              };
+                """;
+        var exception = Assertions.assertThrows(IllegalStateException.class, () -> OpParser.fromText(JavaOp.JAVA_DIALECT_FACTORY, model));
+        Assertions.assertTrue(exception.getMessage().contains("can't have more than one NULL case"));
     }
 
     // we are not testing switch expr that has no default,
